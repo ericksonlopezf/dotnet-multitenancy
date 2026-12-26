@@ -1,14 +1,19 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
+using System.Diagnostics.CodeAnalysis;
+using System.Threading;
 using System.Threading.Tasks;
 using EricksonLopez.MultiTenancy.AspNetCore;
 using EricksonLopez.MultiTenancy.AspNetCore.Options;
+using EricksonLopez.MultiTenancy.AspNetCore.Routing;
 using EricksonLopez.MultiTenancy.AspNetCore.Strategies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace EricksonLopez.MultiTenancy;
@@ -24,11 +29,14 @@ public static class AspNetCoreMultiTenancyExtensions
     /// <param name="services">The service collection to which the services are registered.</param>
     /// <param name="configureOptions">An optional action to configure <see cref="TenantResolutionMiddlewareOptions"/>.</param>
     /// <returns>The specified service collection for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/>.</exception>
     public static IServiceCollection AddAspNetCoreMultiTenancy(
         this IServiceCollection services,
         Action<TenantResolutionMiddlewareOptions>? configureOptions = null)
     {
-        // Null check delegated to inner extensions
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.AddOptions();
         services.AddHttpContextAccessor();
         services.AddMultiTenancy();
 
@@ -43,29 +51,81 @@ public static class AspNetCoreMultiTenancyExtensions
     }
 
     /// <summary>
-    /// Registers the <see cref="EricksonLopez.MultiTenancy.AspNetCore.Routing.TenantRouteConstraint"/> for use in ASP.NET Core routing.
+    /// Registers multi-plane execution context services and ASP.NET Core anti-header-spoofing options.
+    /// </summary>
+    /// <param name="services">The service collection to which the services are registered.</param>
+    /// <param name="configureOptions">An optional action to configure <see cref="MultiPlaneAspNetCoreOptions"/>.</param>
+    /// <returns>The specified service collection for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/>.</exception>
+    public static IServiceCollection AddMultiPlaneAspNetCore(
+        this IServiceCollection services,
+        Action<MultiPlaneAspNetCoreOptions>? configureOptions = null)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.AddOptions();
+        services.AddHttpContextAccessor();
+        services.AddMultiPlaneExecutionContext();
+
+        if (configureOptions is not null)
+        {
+            services.Configure(configureOptions);
+        }
+
+        return services;
+    }
+
+    /// <summary>
+    /// Registers <see cref="MultiTenantSignalRHubFilter"/> globally in SignalR <see cref="HubOptions"/> to propagate
+    /// per-invocation scoped tenant context and enforce real-time tenant deactivation checks across hub invocations.
+    /// </summary>
+    /// <param name="services">The service collection to which SignalR multi-tenancy isolation is registered.</param>
+    /// <returns>The specified service collection for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/>.</exception>
+    public static IServiceCollection AddMultiTenantSignalR(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.AddAspNetCoreMultiTenancy();
+        services.AddMultiPlaneAspNetCore();
+        services.TryAddSingleton<MultiTenantSignalRHubFilter>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IConfigureOptions<HubOptions>, MultiTenantSignalRHubOptionsSetup>());
+
+        return services;
+    }
+
+    /// <summary>
+    /// Registers the <see cref="TenantRouteConstraint"/> for use in ASP.NET Core routing.
     /// </summary>
     /// <param name="services">The service collection to which the constraint is registered.</param>
     /// <param name="constraintName">The constraint name to register in the route options (default: <c>tenant</c>).</param>
     /// <returns>The specified service collection for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="constraintName"/> is <see langword="null"/> or whitespace.</exception>
+    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicConstructors, typeof(TenantRouteConstraint))]
     public static IServiceCollection AddTenantRouteConstraint(this IServiceCollection services, string constraintName = "tenant")
     {
-        // Stryker disable once statement : Argument null guards
         ArgumentNullException.ThrowIfNull(services);
         if (string.IsNullOrWhiteSpace(constraintName))
         {
-            // Stryker disable once string : Exception message
             throw new ArgumentException("Constraint name cannot be null or whitespace.", nameof(constraintName));
         }
 
         services.Configure<RouteOptions>(options =>
         {
-#pragma warning disable IL2026 // Parameter policies are safe for trimming as long as the constraint type is preserved
-            options.SetParameterPolicy<EricksonLopez.MultiTenancy.AspNetCore.Routing.TenantRouteConstraint>(constraintName);
-#pragma warning restore IL2026
+            ConfigureTenantRouteConstraint(options, constraintName);
         });
 
         return services;
+    }
+
+    [UnconditionalSuppressMessage(
+        "Trimming",
+        "IL2026:RequiresUnreferencedCode",
+        Justification = "TenantRouteConstraint constructors are preserved via [DynamicDependency] on AddTenantRouteConstraint.")]
+    private static void ConfigureTenantRouteConstraint(RouteOptions options, string constraintName)
+    {
+        options.SetParameterPolicy<TenantRouteConstraint>(constraintName);
     }
 
     /// <summary>
@@ -78,8 +138,11 @@ public static class AspNetCoreMultiTenancyExtensions
     /// </remarks>
     /// <param name="services">The service collection to which the strategy is registered.</param>
     /// <returns>The specified service collection for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/>.</exception>
     public static IServiceCollection AddInternalHeaderTenantResolution(this IServiceCollection services)
     {
+        ArgumentNullException.ThrowIfNull(services);
+
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ITenantResolutionStrategy, HeaderTenantResolutionStrategy>());
         return services;
     }
@@ -95,19 +158,17 @@ public static class AspNetCoreMultiTenancyExtensions
     /// <param name="headerName">The header name used to extract the tenant identifier (default: <c>X-Tenant-ID</c>).</param>
     /// <param name="secretHeaderName">The header name containing the shared gateway secret (default: <c>X-Gateway-Secret</c>).</param>
     /// <returns>The specified service collection for chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/></exception>
-    /// <exception cref="ArgumentException"><paramref name="expectedSharedSecret"/> is <see langword="null"/> or whitespace</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="expectedSharedSecret"/> is <see langword="null"/> or whitespace.</exception>
     public static IServiceCollection AddInternalHeaderTenantResolution(
         this IServiceCollection services,
         string expectedSharedSecret,
         string headerName = "X-Tenant-ID",
         string secretHeaderName = "X-Gateway-Secret")
     {
-        // Stryker disable once statement : Argument null guards
         ArgumentNullException.ThrowIfNull(services);
         if (string.IsNullOrWhiteSpace(expectedSharedSecret))
         {
-            // Stryker disable once string : Exception message
             throw new ArgumentException("Expected shared secret cannot be null or whitespace.", nameof(expectedSharedSecret));
         }
 
@@ -126,12 +187,10 @@ public static class AspNetCoreMultiTenancyExtensions
     /// <param name="services">The service collection to which the strategy is registered.</param>
     /// <param name="resolver">The delegate function used to resolve the tenant identifier.</param>
     /// <returns>The specified service collection for chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="resolver"/> is <see langword="null"/></exception>
-    public static IServiceCollection AddDelegateTenantStrategy(this IServiceCollection services, Func<System.Threading.CancellationToken, ValueTask<Result.Result<TenantId>>> resolver)
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="resolver"/> is <see langword="null"/>.</exception>
+    public static IServiceCollection AddDelegateTenantStrategy(this IServiceCollection services, Func<CancellationToken, ValueTask<Result.Result<TenantId>>> resolver)
     {
-        // Stryker disable once statement : Guard clause defensively duplicated by inner method
         ArgumentNullException.ThrowIfNull(services);
-        // Stryker disable once statement : Guard clause defensively duplicated by inner constructor
         ArgumentNullException.ThrowIfNull(resolver);
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ITenantResolutionStrategy>(new DelegateTenantResolutionStrategy(resolver)));
@@ -144,11 +203,15 @@ public static class AspNetCoreMultiTenancyExtensions
     /// <param name="services">The service collection to which the strategy is registered.</param>
     /// <param name="tenantId">The static tenant identifier to always resolve.</param>
     /// <returns>The specified service collection for chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="tenantId"/> is <see cref="TenantId.Empty"/>.</exception>
     public static IServiceCollection AddStaticTenantStrategy(this IServiceCollection services, TenantId tenantId)
     {
-        // Stryker disable once statement : Guard clause defensively duplicated by inner method
         ArgumentNullException.ThrowIfNull(services);
+        if (tenantId.IsEmpty)
+        {
+            throw new ArgumentException("Static tenant identifier cannot be empty.", nameof(tenantId));
+        }
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ITenantResolutionStrategy>(new StaticTenantResolutionStrategy(tenantId)));
         return services;
@@ -160,17 +223,16 @@ public static class AspNetCoreMultiTenancyExtensions
     /// <param name="services">The service collection to which the strategy is registered.</param>
     /// <param name="routeParameterName">The route parameter name used to extract the tenant identifier.</param>
     /// <returns>The specified service collection for chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/>.</exception>
     public static IServiceCollection AddRouteTenantStrategy(this IServiceCollection services, string routeParameterName = "tenantId")
     {
-        // Stryker disable once statement : Guard clause defensively duplicated by inner method
         ArgumentNullException.ThrowIfNull(services);
 
-        services.AddTransient<ITenantResolutionStrategy>(sp =>
+        services.TryAddEnumerable(ServiceDescriptor.Transient<ITenantResolutionStrategy, RouteTenantResolutionStrategy>(sp =>
         {
             var httpContextAccessor = sp.GetRequiredService<IHttpContextAccessor>();
             return new RouteTenantResolutionStrategy(httpContextAccessor, routeParameterName);
-        });
+        }));
         return services;
     }
 
@@ -179,18 +241,18 @@ public static class AspNetCoreMultiTenancyExtensions
     /// </summary>
     /// <param name="services">The service collection to which the strategy is registered.</param>
     /// <returns>The specified service collection for chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/>.</exception>
     public static IServiceCollection AddHostNameTenantStrategy(this IServiceCollection services)
     {
-        // Stryker disable once statement : Guard clause defensively duplicated by inner method
         ArgumentNullException.ThrowIfNull(services);
 
-        services.AddTransient<ITenantResolutionStrategy>(sp =>
+        services.TryAddEnumerable(ServiceDescriptor.Transient<ITenantResolutionStrategy, HostNameTenantResolutionStrategy>(sp =>
         {
             var httpContextAccessor = sp.GetRequiredService<IHttpContextAccessor>();
             var options = sp.GetService<IOptions<HostNameTenantResolutionStrategyOptions>>();
-            return new HostNameTenantResolutionStrategy(httpContextAccessor, sp, options);
-        });
+            var logger = sp.GetService<ILogger<HostNameTenantResolutionStrategy>>();
+            return new HostNameTenantResolutionStrategy(httpContextAccessor, sp, options, logger);
+        }));
         return services;
     }
 
@@ -200,17 +262,14 @@ public static class AspNetCoreMultiTenancyExtensions
     /// <param name="services">The service collection to which the strategy is registered.</param>
     /// <param name="configureOptions">An action to configure <see cref="HostNameTenantResolutionStrategyOptions"/>.</param>
     /// <returns>The specified service collection for chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="configureOptions"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="configureOptions"/> is <see langword="null"/>.</exception>
     public static IServiceCollection AddHostNameTenantStrategy(
         this IServiceCollection services,
         Action<HostNameTenantResolutionStrategyOptions> configureOptions)
     {
-        // Stryker disable once statement : Argument null guards
         ArgumentNullException.ThrowIfNull(services);
-        // Stryker disable once statement : Argument null guards
         ArgumentNullException.ThrowIfNull(configureOptions);
 
-        // Stryker disable once statement : Options configuration
         services.Configure(configureOptions);
         return services.AddHostNameTenantStrategy();
     }
@@ -221,17 +280,16 @@ public static class AspNetCoreMultiTenancyExtensions
     /// <param name="services">The service collection to which the strategy is registered.</param>
     /// <param name="segmentIndex">The zero-based path segment index containing the tenant identifier.</param>
     /// <returns>The specified service collection for chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/>.</exception>
     public static IServiceCollection AddBasePathStrategy(this IServiceCollection services, int segmentIndex = 0)
     {
-        // Stryker disable once statement : Guard clause defensively duplicated by inner method
         ArgumentNullException.ThrowIfNull(services);
 
-        services.AddTransient<ITenantResolutionStrategy>(sp =>
+        services.TryAddEnumerable(ServiceDescriptor.Transient<ITenantResolutionStrategy, BasePathTenantResolutionStrategy>(sp =>
         {
             var httpContextAccessor = sp.GetRequiredService<IHttpContextAccessor>();
             return new BasePathTenantResolutionStrategy(httpContextAccessor, sp, segmentIndex);
-        });
+        }));
         return services;
     }
 
@@ -240,8 +298,8 @@ public static class AspNetCoreMultiTenancyExtensions
     /// </summary>
     /// <param name="app">The application builder instance.</param>
     /// <returns>The specified application builder for chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="app"/> is <see langword="null"/></exception>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage(Justification = "Pipeline configuration extension method, thoroughly tested via integration.")]
+    /// <exception cref="ArgumentNullException"><paramref name="app"/> is <see langword="null"/>.</exception>
+    [ExcludeFromCodeCoverage(Justification = "Pipeline configuration extension method, thoroughly tested via integration.")]
     public static IApplicationBuilder UseMultiTenancy(this IApplicationBuilder app)
     {
         ArgumentNullException.ThrowIfNull(app);
@@ -253,12 +311,11 @@ public static class AspNetCoreMultiTenancyExtensions
     /// </summary>
     /// <param name="builder">The route handler builder.</param>
     /// <returns>The specified route handler builder for chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="builder"/> is <see langword="null"/></exception>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage(Justification = "Pipeline configuration extension method, thoroughly tested via integration.")]
+    /// <exception cref="ArgumentNullException"><paramref name="builder"/> is <see langword="null"/>.</exception>
+    [ExcludeFromCodeCoverage(Justification = "Pipeline configuration extension method, thoroughly tested via integration.")]
     public static RouteHandlerBuilder RequireTenant(this RouteHandlerBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        // Stryker disable once statement
         builder.AddEndpointFilter<RequireTenantFilter>();
         return builder;
     }
@@ -268,11 +325,10 @@ public static class AspNetCoreMultiTenancyExtensions
     /// </summary>
     /// <param name="builder">The route group builder.</param>
     /// <returns>The specified route group builder for chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="builder"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="builder"/> is <see langword="null"/>.</exception>
     public static RouteGroupBuilder RequireTenant(this RouteGroupBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        // Stryker disable once statement
         builder.AddEndpointFilter<RequireTenantFilter>();
         return builder;
     }
@@ -282,8 +338,8 @@ public static class AspNetCoreMultiTenancyExtensions
     /// </summary>
     /// <param name="builder">The route handler builder.</param>
     /// <returns>The specified route handler builder for chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="builder"/> is <see langword="null"/></exception>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage(Justification = "Pipeline configuration extension method, thoroughly tested via integration.")]
+    /// <exception cref="ArgumentNullException"><paramref name="builder"/> is <see langword="null"/>.</exception>
+    [ExcludeFromCodeCoverage(Justification = "Pipeline configuration extension method, thoroughly tested via integration.")]
     public static RouteHandlerBuilder AllowAnonymousTenant(this RouteHandlerBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -296,12 +352,65 @@ public static class AspNetCoreMultiTenancyExtensions
     /// </summary>
     /// <param name="builder">The route group builder.</param>
     /// <returns>The specified route group builder for chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="builder"/> is <see langword="null"/></exception>
-    [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage(Justification = "Pipeline configuration extension method, thoroughly tested via integration.")]
+    /// <exception cref="ArgumentNullException"><paramref name="builder"/> is <see langword="null"/>.</exception>
+    [ExcludeFromCodeCoverage(Justification = "Pipeline configuration extension method, thoroughly tested via integration.")]
     public static RouteGroupBuilder AllowAnonymousTenant(this RouteGroupBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
         builder.WithMetadata(new AllowAnonymousTenantAttribute());
+        return builder;
+    }
+
+    /// <summary>
+    /// Adds the <see cref="MultiPlaneContextMiddleware"/> to the application request pipeline to scrub untrusted headers
+    /// and bind verified multi-plane principal claims.
+    /// </summary>
+    /// <param name="app">The application builder instance.</param>
+    /// <returns>The specified application builder for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="app"/> is <see langword="null"/>.</exception>
+    public static IApplicationBuilder UseMultiPlaneContext(this IApplicationBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        return app.UseMiddleware<MultiPlaneContextMiddleware>();
+    }
+
+    /// <summary>
+    /// Enforces that the active request executes under one of the specified <see cref="ExecutionPlane"/> values.
+    /// </summary>
+    /// <param name="builder">The route handler builder.</param>
+    /// <param name="allowedPlanes">One or more permitted execution planes.</param>
+    /// <returns>The specified route handler builder for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="builder"/> or <paramref name="allowedPlanes"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="allowedPlanes"/> is empty or contains <see cref="ExecutionPlane.Unspecified"/>.</exception>
+    public static RouteHandlerBuilder RequireExecutionPlane(
+        this RouteHandlerBuilder builder,
+        params ExecutionPlane[] allowedPlanes)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        var attribute = new RequireExecutionPlaneAttribute(allowedPlanes);
+        var filter = new RequireExecutionPlaneFilter(allowedPlanes);
+        builder.WithMetadata(attribute);
+        builder.AddEndpointFilter(filter);
+        return builder;
+    }
+
+    /// <summary>
+    /// Enforces that all routes in the group execute under one of the specified <see cref="ExecutionPlane"/> values.
+    /// </summary>
+    /// <param name="builder">The route group builder.</param>
+    /// <param name="allowedPlanes">One or more permitted execution planes.</param>
+    /// <returns>The specified route group builder for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="builder"/> or <paramref name="allowedPlanes"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="allowedPlanes"/> is empty or contains <see cref="ExecutionPlane.Unspecified"/>.</exception>
+    public static RouteGroupBuilder RequireExecutionPlane(
+        this RouteGroupBuilder builder,
+        params ExecutionPlane[] allowedPlanes)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        var attribute = new RequireExecutionPlaneAttribute(allowedPlanes);
+        var filter = new RequireExecutionPlaneFilter(allowedPlanes);
+        builder.WithMetadata(attribute);
+        builder.AddEndpointFilter(filter);
         return builder;
     }
 }

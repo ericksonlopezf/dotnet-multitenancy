@@ -1,10 +1,12 @@
-# Copyright © Erickson Lopez. MIT License.
-$files = Get-ChildItem -Path . -Filter *.md -Recurse | Where-Object {
-    $_.FullName -notmatch '[\\/](bin|obj|\.git|node_modules)[\\/]'
+# Copyright (c) Erickson Lopez. MIT License.
+$repoRoot = (Resolve-Path ".").Path
+$files = Get-ChildItem -Path $repoRoot -Filter *.md -Recurse | Where-Object {
+    $_.FullName -notmatch '[\\/](bin|obj|\.git|node_modules|StrykerOutput|BenchmarkDotNet\.Artifacts)[\\/]'
 }
 
 $brokenLinks = @()
 $totalLinks = 0
+$selfRepoUrlPattern = '^https://github\.com/ericksonlopezf/dotnet-multitenancy/(?:blob|tree)/main/(?<relPath>[^?#]+)'
 
 foreach ($f in $files) {
     $content = [System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8)
@@ -15,57 +17,60 @@ foreach ($f in $files) {
 
     foreach ($m in $matches) {
         $linkTarget = $m.Groups[2].Value.Trim()
-        
-        # Skip external web URLs and mailto
-        if ($linkTarget.StartsWith("http://") -or $linkTarget.StartsWith("https://") -or $linkTarget.StartsWith("mailto:")) {
+
+        if ($linkTarget.StartsWith("mailto:") -or $linkTarget.StartsWith("#")) {
             continue
         }
 
-        # Skip anchor-only links (#section)
-        if ($linkTarget.StartsWith("#")) {
+        $baseDir = $dir
+        $targetFilePart = $null
+
+        if ($linkTarget -match $selfRepoUrlPattern) {
+            $baseDir = $repoRoot
+            $targetFilePart = [System.Uri]::UnescapeDataString($Matches['relPath'])
+        } elseif ($linkTarget.StartsWith("http://") -or $linkTarget.StartsWith("https://")) {
             continue
+        } else {
+            $targetFilePart = (($linkTarget -split '#')[0] -split '\?')[0]
         }
 
-        $totalLinks++
-        
-        # Split target file from anchor (#)
-        $targetFilePart = ($linkTarget -split '#')[0]
         if ([string]::IsNullOrWhiteSpace($targetFilePart)) {
             continue
         }
 
-        # Resolve path relative to current markdown file
-        $resolvedPath = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($dir, $targetFilePart))
-        
-        # Check if file exists or directory exists
-        if (-not (Test-Path $resolvedPath)) {
+        $totalLinks++
+
+        # Resolve path relative to baseDir (current markdown directory or repository root for self-repo GitHub links)
+        $resolvedPath = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($baseDir, $targetFilePart))
+
+        if (-not (Test-Path -LiteralPath $resolvedPath)) {
             $brokenLinks += [PSCustomObject]@{
-                SourceFile = $f.FullName.Substring((Get-Location).Path.Length).TrimStart('\', '/')
-                LinkText = $m.Groups[1].Value
-                Target = $linkTarget
+                SourceFile   = $f.FullName.Substring($repoRoot.Length).TrimStart('\', '/')
+                LinkText     = $m.Groups[1].Value
+                Target       = $linkTarget
                 ResolvedPath = $resolvedPath
-                Reason = "Target does not exist"
+                Reason       = "Target does not exist"
             }
         } else {
             # Cross-platform case-sensitivity verification (prevents Linux CI failures)
             $relSegments = $targetFilePart.Replace('/', '\').Split('\', [System.StringSplitOptions]::RemoveEmptyEntries)
-            $curr = $dir
+            $curr = $baseDir
             foreach ($seg in $relSegments) {
                 if ($seg -eq '.') { continue }
                 if ($seg -eq '..') {
                     $curr = Split-Path $curr -Parent
                     continue
                 }
-                $exactMatch = Get-ChildItem -LiteralPath $curr | Where-Object { $_.Name -ceq $seg }
+                $exactMatch = Get-ChildItem -LiteralPath $curr -Force | Where-Object { $_.Name -ceq $seg }
                 if (-not $exactMatch) {
-                    $actualEntry = Get-ChildItem -LiteralPath $curr | Where-Object { $_.Name -ieq $seg }
+                    $actualEntry = Get-ChildItem -LiteralPath $curr -Force | Where-Object { $_.Name -ieq $seg }
                     $actualName = if ($actualEntry) { $actualEntry.Name } else { "unknown" }
                     $brokenLinks += [PSCustomObject]@{
-                        SourceFile = $f.FullName.Substring((Get-Location).Path.Length).TrimStart('\', '/')
-                        LinkText = $m.Groups[1].Value
-                        Target = $linkTarget
+                        SourceFile   = $f.FullName.Substring($repoRoot.Length).TrimStart('\', '/')
+                        LinkText     = $m.Groups[1].Value
+                        Target       = $linkTarget
                         ResolvedPath = $resolvedPath
-                        Reason = "Casing mismatch: '$seg' vs actual disk entry '$actualName'"
+                        Reason       = "Casing mismatch: '$seg' vs actual disk entry '$actualName'"
                     }
                     break
                 }
@@ -82,6 +87,6 @@ if ($brokenLinks.Count -gt 0) {
     }
     exit 1
 } else {
-    Write-Host "✅ All $totalLinks internal links validated successfully." -ForegroundColor Green
+    Write-Host "[OK] All $totalLinks internal links validated successfully." -ForegroundColor Green
     exit 0
 }

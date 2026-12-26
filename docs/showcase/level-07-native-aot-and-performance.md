@@ -1,15 +1,55 @@
-# Level 07: Native AOT Compilation & High-Throughput Optimization
+# Showcase Level 07: High-Throughput, DB-per-Tenant & Distributed Caching
 
-`EricksonLopez.MultiTenancy` is built Native AOT-first (`IsAotCompatible=true`, `EnableTrimAnalyzer=true`).
+> **Showcase Source:** [`samples/EricksonLopez.MultiTenancy.Showcase/Levels/Level07_Scalability/ScalabilityDemo.cs`](../../samples/EricksonLopez.MultiTenancy.Showcase/Levels/Level07_Scalability/ScalabilityDemo.cs)  
+> **Packages Covered:** `EricksonLopez.MultiTenancy`, `EricksonLopez.MultiTenancy.Caching`, `EricksonLopez.MultiTenancy.Sqlite`
 
-## Key AOT Principles
+---
 
-1. **Zero Unannotated Reflection:** No runtime type emission, `MakeGenericType`, or dynamic expression trees in resolution paths.
-2. **Compile-Time JSON Serialization:** Uses source-generated `JsonConverter` for `TenantId` (`Serialization.TenantIdJsonConverter`).
-3. **Compiler Trimming Guarantees:** Zero warnings under `TreatWarningsAsErrors=true` and `WarningLevel=5`.
+## 1. Overview
 
-## Publishing as Native AOT
+Level 07 exercises scalability patterns across storage and caching:
+1. **Database-per-Tenant (`SqliteTenantConnectionFactory`):** Safe `{TenantId}_{Name}.db` template interpolation (`connectionString: null` on template-routed `TenantInfo`) with automatic directory provisioning and deterministic cleanup.
+2. **In-Memory Catalog Cache (`CachedTenantStore<TTenant>`):** Absolute/sliding expirations, negative caching, and deterministic invalidation (`Invalidate`, `InvalidateByIdentifier`).
+3. **Fail-Closed Distributed Cache (`TenantDistributedCacheDecorator`):** Automatic `t:{tenantId:N}:{key}` key prefixing over `IDistributedCache` (`SetAsync`, `GetAsync`, `RefreshAsync`, `RemoveAsync`).
 
-```bash
-dotnet publish MyApp.csproj -c Release -r linux-x64 --self-contained -p:PublishAot=true
+---
+
+## 2. Compiled Showcase Walkthrough (`ScalabilityDemo.cs`)
+
+```csharp
+using System;
+using System.IO;
+using EricksonLopez.MultiTenancy;
+using EricksonLopez.MultiTenancy.Caching;
+using EricksonLopez.MultiTenancy.Showcase.Infrastructure;
+using EricksonLopez.MultiTenancy.Sqlite;
+using EricksonLopez.MultiTenancy.Stores;
+using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.DependencyInjection;
+
+// 1. SQLite physical DB-per-tenant factory
+var template = $"Data Source={Path.Combine(tempDir, "{TenantId}_{Name}.db")};Pooling=False";
+ISqliteTenantConnectionFactory factory = new SqliteTenantConnectionFactory(template);
+var acme = new TenantInfo(SeedTenants.AcmeId, "acme-corp", connectionString: null, isActive: true);
+string acmeConnStr = factory.BuildConnectionString(acme);
+
+// 2. CachedTenantStore invalidation
+cachedStore.Invalidate(SeedTenants.AcmeId);
+cachedStore.InvalidateByIdentifier(acme.Name);
+
+// 3. DistributedCache key partitioning (t:{tenantId:N}:catalog:featured)
+services.AddDistributedMemoryCache();
+services.AddMultiTenancy();
+services.AddTenantDistributedCache();
+await cache.SetAsync("catalog:featured", [0x10, 0x20], entryOpts, ct);
+_ = await cache.GetAsync("catalog:featured", ct);
+await cache.RefreshAsync("catalog:featured", ct);
+await cache.RemoveAsync("catalog:featured", ct);
 ```
+
+---
+
+## 3. Navigation
+
+- **Previous Level:** [Level 06 — Fault Models & Error Handling](level-06-per-tenant-auth.md)
+- **Next Level:** [Level 08 — Custom Extensibility & Seam Replacement](level-08-telemetry-and-testing.md)

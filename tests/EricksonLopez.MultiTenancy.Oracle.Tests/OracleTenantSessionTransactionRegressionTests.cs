@@ -199,16 +199,77 @@ public class OracleTenantSessionTransactionRegressionTests
     }
 
     [Fact]
+    public void Dispose_WithoutSyncResetAction_ExecutesInlineOnCallingThreadWithoutTaskRun()
+    {
+        var innerTx = Substitute.For<DbTransaction>();
+        var connection = new FakeDbConnection();
+        connection.Open();
+
+        var callingThreadId = Environment.CurrentManagedThreadId;
+        int executionThreadId = -1;
+
+        var sessionTx = new OracleTenantSessionTransaction(
+            innerTx,
+            connection,
+            _ =>
+            {
+                executionThreadId = Environment.CurrentManagedThreadId;
+                return Task.CompletedTask;
+            });
+
+        sessionTx.Dispose();
+
+        executionThreadId.Should().Be(callingThreadId);
+    }
+
+    [Fact]
     public async Task SetTenantVpdContextAsync_WithOracleConnection_SetsClientIdDirectly()
     {
-        using var connection = new global::Oracle.ManagedDataAccess.Client.OracleConnection();
+        var connection = new ConcreteOracleConnection();
         var tx = Substitute.For<DbTransaction>();
         var tenantId = TenantId.NewId();
         var context = Substitute.For<ITenantContext>();
         context.RequiredTenant.Returns(new TenantInfo(tenantId, "OracleTenant"));
 
-        var act = () => connection.SetTenantVpdContextAsync(tx, context, setClientIdProperty: true);
-        await act.Should().ThrowAsync<Exception>();
+        await connection.SetTenantVpdContextAsync(tx, context, setClientIdProperty: true);
+        connection.ClientId.Should().Be(tenantId.Value.ToString());
+    }
+
+    [Fact]
+    public async Task SetTenantVpdContextAsync_GenericOverload_SetsClientIdSuccessfully()
+    {
+        var connection = new ConcreteOracleConnection();
+        var tx = Substitute.For<DbTransaction>();
+        var tenantId = TenantId.NewId();
+        var context = Substitute.For<ITenantContext>();
+        context.RequiredTenant.Returns(new TenantInfo(tenantId, "OracleTenant"));
+
+        await connection.SetTenantVpdContextAsync<ConcreteOracleConnection>(tx, context, setClientIdProperty: true);
+        connection.ClientId.Should().Be(tenantId.Value.ToString());
+    }
+
+    [Fact]
+    public async Task ResetTenantVpdContextAsync_GenericOverload_ClearsClientIdSuccessfully()
+    {
+        var connection = new ConcreteOracleConnection { ClientId = "active_tenant" };
+        var tx = Substitute.For<DbTransaction>();
+
+        await connection.ResetTenantVpdContextAsync<ConcreteOracleConnection>(tx);
+        connection.ClientId.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ResetTenantVpdContext_GenericOverload_ClearsClientIdSuccessfully()
+    {
+        var connection = new ConcreteOracleConnection { ClientId = "active_tenant" };
+        var tx = Substitute.For<DbTransaction>();
+
+        connection.ResetTenantVpdContext<ConcreteOracleConnection>(tx);
+        connection.ClientId.Should().BeEmpty();
+    }
+
+    private sealed class ConcreteOracleConnection : FakeDbConnection
+    {
     }
 
     [Fact]

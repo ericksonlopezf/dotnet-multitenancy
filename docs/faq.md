@@ -11,8 +11,8 @@ Entity Framework Core integrations relied heavily on runtime reflection and dyna
 ---
 
 ## 2. Is `EricksonLopez.MultiTenancy` compatible with Native AOT and Trimming?
-**Answer:** Yes.  
-Every package in the ecosystem is compiled with `<IsAotCompatible>true</IsAotCompatible>` and `<EnableTrimAnalyzer>true</EnableTrimAnalyzer>`. We avoid runtime reflection, dynamic proxy generation, and unbounded assembly scanning.
+**Answer:** Yes across 13 of 15 runtime packages (`ADR-011`).  
+`Abstractions`, `MultiTenancy` (Core), `AspNetCore`, `Authentication`, `Caching`, `Configuration`, `Dapper`, `PostgreSql`, `MySql`, `MariaDb`, `Sqlite`, `OpenTelemetry`, and `Testing` compile with `<IsAotCompatible>true</IsAotCompatible>` and `<EnableTrimAnalyzer>true</EnableTrimAnalyzer>`. `SqlServer` and `Oracle` explicitly set `<IsAotCompatible>false</IsAotCompatible>` due to upstream `Microsoft.Data.SqlClient` and `Oracle.ManagedDataAccess.Core` reflection limitations (and consumers executing generic Dapper queries under `PublishAot=true` should pair with `Dapper.AOT`).
 
 ---
 
@@ -42,4 +42,4 @@ Passing `TenantId = null` or `TenantId.Empty` to bypass isolation filters is str
 
 ## 7. What happens when multiple resolution strategies detect conflicting tenants?
 **Answer:** See [ADR-008](adr/adr-008-adopt-fail-closed-tenant-resolution-conflict-detection.md).  
-The pipeline fails closed immediately, throwing `InvalidOperationException` and returning HTTP 400 Bad Request. Mismatches between claims and client headers are treated as potential tenant spoofing attacks.
+The pipeline fails closed immediately, throwing `TenantResolutionConflictException` (or returning **HTTP 409 Conflict** RFC Problem Details when `WriteProblemDetailsOnConflict = true`). Mismatches between authenticated principal claims and resolved tenants or untrusted headers fail closed with **HTTP 403 Forbidden**.

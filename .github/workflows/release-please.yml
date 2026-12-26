@@ -1,3 +1,4 @@
+# Copyright © Erickson Lopez. MIT License.
 name: Release Please
 
 on:
@@ -6,13 +7,15 @@ on:
       - main
 
 permissions:
-  contents: write
-  pull-requests: write
-  actions: write
+  contents: read
 
 jobs:
   release-please:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
     steps:
       - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
         id: release
@@ -22,7 +25,7 @@ jobs:
 
       - name: Trigger Publish Workflow
         if: ${{ steps.release.outputs.releases_created == 'true' }}
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
         with:

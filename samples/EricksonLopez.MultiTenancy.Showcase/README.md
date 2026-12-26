@@ -19,11 +19,8 @@ The Showcase can be run in three operational modes:
 Executes a complete automated verification of all curriculum levels and public API contracts, exiting with code `0` when all invariants are satisfied.
 
 ```bash
-# Run on .NET 9.0
-dotnet run --project samples/EricksonLopez.MultiTenancy.Showcase/EricksonLopez.MultiTenancy.Showcase.csproj -f net9.0
-
-# Run on .NET 8.0
-dotnet run --project samples/EricksonLopez.MultiTenancy.Showcase/EricksonLopez.MultiTenancy.Showcase.csproj -f net8.0
+# Run on .NET 10.0 LTS
+dotnet run --project samples/EricksonLopez.MultiTenancy.Showcase/EricksonLopez.MultiTenancy.Showcase.csproj -f net10.0
 ```
 
 Expected output:
@@ -40,7 +37,7 @@ All multi-tenancy showcase levels completed successfully (exit 0).
 Launches Kestrel with interactive Minimal API endpoints to test HTTP resolution, security filters, protected endpoints, health checks, and telemetry:
 
 ```bash
-dotnet run --project samples/EricksonLopez.MultiTenancy.Showcase/EricksonLopez.MultiTenancy.Showcase.csproj -f net9.0 -- --server
+dotnet run --project samples/EricksonLopez.MultiTenancy.Showcase/EricksonLopez.MultiTenancy.Showcase.csproj -f net10.0 -- --server
 ```
 
 Once started, the API is accessible at `http://localhost:5000` (or the port configured in `Properties/launchSettings.json`).
@@ -117,8 +114,8 @@ The Showcase preconfigures the following test tenants in `SeedTenants`:
 
 | Tenant | `TenantId` | Name | Status | Connection String |
 |:---|:---|:---|:---:|:---|
-| **Acme Corp** | `11111111-1111-1111-1111-111111111111` | `acme-corp` | Active | `Host=localhost;Database=acme_db;Username=postgres;Password=secret` |
-| **Globex** | `22222222-2222-2222-2222-222222222222` | `globex` | Active | `Host=localhost;Database=globex_db;Username=postgres;Password=secret` |
+| **Acme Corp** | `11111111-1111-1111-1111-111111111111` | `acme-corp` | Active | `Host=localhost;Database=acme_db;Username=app_user;Password=YourSecurePasswordHere` |
+| **Globex** | `22222222-2222-2222-2222-222222222222` | `globex` | Active | `Host=localhost;Database=globex_db;Username=app_user;Password=YourSecurePasswordHere` |
 | **Inactive** | `33333333-3333-3333-3333-333333333333` | `suspended-tenant` | Inactive | `null` |
 
 To test protected endpoints using tools such as `curl` or Postman, supply the appropriate tenant header or shared gateway token:

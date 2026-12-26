@@ -199,6 +199,30 @@ public class MariaDbTenantSessionTransactionRegressionTests
     }
 
     [Fact]
+    public void Dispose_WithoutSyncResetAction_ExecutesInlineOnCallingThreadWithoutTaskRun()
+    {
+        var innerTx = Substitute.For<DbTransaction>();
+        var connection = new FakeDbConnection();
+        connection.Open();
+
+        var callingThreadId = Environment.CurrentManagedThreadId;
+        int executionThreadId = -1;
+
+        var sessionTx = new MariaDbTenantSessionTransaction(
+            innerTx,
+            connection,
+            _ =>
+            {
+                executionThreadId = Environment.CurrentManagedThreadId;
+                return Task.CompletedTask;
+            });
+
+        sessionTx.Dispose();
+
+        executionThreadId.Should().Be(callingThreadId);
+    }
+
+    [Fact]
     public async Task BeginTenantTransactionAsync_WhenRollbackThrows_PreservesOriginalException()
     {
         var connection = new ThrowingRollbackConnection();

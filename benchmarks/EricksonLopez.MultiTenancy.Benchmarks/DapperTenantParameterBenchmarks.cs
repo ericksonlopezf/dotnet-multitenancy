@@ -24,6 +24,10 @@ public class DapperTenantParameterBenchmarks
             .BuildContext();
     }
 
+    /// <summary>
+    /// Creates dynamic parameters manually via Dapper API.
+    /// </summary>
+    /// <returns>A new <see cref="DynamicParameters"/> instance containing the tenant identifier.</returns>
     [Benchmark(Baseline = true)]
     public DynamicParameters Create_DynamicParameters_Manual()
     {
@@ -32,12 +36,20 @@ public class DapperTenantParameterBenchmarks
         return parameters;
     }
 
+    /// <summary>
+    /// Creates tenant parameters using the multi-tenancy extension method.
+    /// </summary>
+    /// <returns>A new <see cref="DynamicParameters"/> instance created from the active tenant context.</returns>
     [Benchmark]
     public DynamicParameters Create_TenantParameters_Extension()
     {
         return _tenantContext.CreateTenantParameters();
     }
 
+    /// <summary>
+    /// Enriches existing dynamic parameters with tenant information using extension method.
+    /// </summary>
+    /// <returns>The enriched <see cref="DynamicParameters"/> instance containing tenant properties.</returns>
     [Benchmark]
     public DynamicParameters WithTenant_Existing_Parameters()
     {

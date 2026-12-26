@@ -93,7 +93,7 @@ sequenceDiagram
     Strat-->>MW: Candidate TenantId identifiers
     
     alt Resolution conflict detected (ADR-008)
-        MW-->>Client: HTTP 400 Bad Request (TenantResolutionConflictException)
+        MW-->>Client: HTTP 409 Conflict (or throws TenantResolutionConflictException)
     else TenantId successfully resolved
         MW->>Store: GetTenantAsync(tenantId)
         Store-->>MW: Result<ITenantInfo>
@@ -276,45 +276,39 @@ flowchart LR
 
 ```mermaid
 graph TD
-    Abstractions["EricksonLopez.MultiTenancy.Abstractions\n(L0: Primitives, TenantId, Contracts)"]
+    Abstractions["EricksonLopez.MultiTenancy.Abstractions\n(L0: Primitives, TenantId, 1:N & 5-Plane Contracts)"]
     
-    Core["EricksonLopez.MultiTenancy\n(L1: Scopes, In-Memory/HTTP/Cached Stores, HealthChecks)"]
-    Analyzers["EricksonLopez.MultiTenancy.Analyzers\n(L2: Roslyn Code Fixes & Diagnostics)"]
-    AspNetCore["EricksonLopez.MultiTenancy.AspNetCore\n(L3: Middleware, HTTP Strategies, Routing)"]
-    Authentication["EricksonLopez.MultiTenancy.Authentication\n(L3: Per-Tenant Auth Schemes)"]
-    Configuration["EricksonLopez.MultiTenancy.Configuration\n(L3: Store for appsettings.json)"]
+    Core["EricksonLopez.MultiTenancy\n(L1: Scopes, Jobs, In-Memory/HTTP/Cached Stores, HealthChecks)"]
+    Analyzers["EricksonLopez.MultiTenancy.Analyzers\n(L2: Standalone Roslyn Rules ELMT001-ELMT004)"]
+    AspNetCore["EricksonLopez.MultiTenancy.AspNetCore\n(L3: Middleware, HTTP Strategies, Multi-Plane, SignalR)"]
+    Authentication["EricksonLopez.MultiTenancy.Authentication\n(L3: Per-Tenant Auth & Cookie Events)"]
+    Caching["EricksonLopez.MultiTenancy.Caching\n(L3: IDistributedCache Tenant Decorator)"]
+    Configuration["EricksonLopez.MultiTenancy.Configuration\n(L3: Store for IConfiguration)"]
     Dapper["EricksonLopez.MultiTenancy.Dapper\n(L4: DynamicParameters Extensions)"]
-    OpenTelemetry["EricksonLopez.MultiTenancy.OpenTelemetry\n(L6: ActivitySource, Metrics, Baggage)"]
-    Testing["EricksonLopez.MultiTenancy.Testing\n(L7: Fakes, Test Doubles, Harness)"]
+    OpenTelemetry["EricksonLopez.MultiTenancy.OpenTelemetry\n(L6: ActivitySource, Metrics, Opt-In Baggage)"]
+    Testing["EricksonLopez.MultiTenancy.Testing\n(L7: Fakes, Builders, ADO.NET Test Doubles)"]
     
-    PostgreSql["EricksonLopez.MultiTenancy.PostgreSql\n(L5: RLS SET LOCAL)"]
+    PostgreSql["EricksonLopez.MultiTenancy.PostgreSql\n(L5: RLS SET LOCAL & Store)"]
     SqlServer["EricksonLopez.MultiTenancy.SqlServer\n(L5: SESSION_CONTEXT)"]
     MySql["EricksonLopez.MultiTenancy.MySql\n(L5: Session Variables)"]
     MariaDb["EricksonLopez.MultiTenancy.MariaDb\n(L5: Session Variables)"]
     Oracle["EricksonLopez.MultiTenancy.Oracle\n(L5: DBMS_SESSION VPD)"]
-    Sqlite["EricksonLopez.MultiTenancy.Sqlite\n(L5: Connection Factory)"]
+    Sqlite["EricksonLopez.MultiTenancy.Sqlite\n(L5: Connection Factory & Temp Table)"]
 
     Core --> Abstractions
-    Analyzers --> Abstractions
+    AspNetCore --> Core
     AspNetCore --> Abstractions
     Authentication --> AspNetCore
-    Configuration --> Core
+    Caching --> Abstractions
     Configuration --> Abstractions
     Dapper --> Abstractions
     OpenTelemetry --> Abstractions
-    Testing --> Core
     Testing --> Abstractions
 
     PostgreSql --> Abstractions
-    PostgreSql --> Dapper
     SqlServer --> Abstractions
-    SqlServer --> Dapper
     MySql --> Abstractions
-    MySql --> Dapper
     MariaDb --> Abstractions
-    MariaDb --> Dapper
     Oracle --> Abstractions
-    Oracle --> Dapper
     Sqlite --> Abstractions
-    Sqlite --> Dapper
 ```

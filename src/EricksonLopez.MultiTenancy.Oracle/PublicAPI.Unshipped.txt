@@ -1,0 +1,2 @@
+#nullable enable
+static EricksonLopez.MultiTenancy.Oracle.OracleVpdExtensions.UnwrapTenantTransaction(this System.Data.Common.DbTransaction! transaction) -> System.Data.Common.DbTransaction!

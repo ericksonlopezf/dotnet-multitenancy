@@ -43,7 +43,7 @@ public sealed class TenantContextBuilder
     /// </summary>
     /// <param name="name">The tenant display name.</param>
     /// <returns>The builder instance for chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
     public TenantContextBuilder WithName(string name)
     {
         _name = name ?? throw new ArgumentNullException(nameof(name));
@@ -88,11 +88,9 @@ public sealed class TenantContextBuilder
     /// <param name="key">The metadata property key.</param>
     /// <param name="value">The metadata property value.</param>
     /// <returns>The builder instance for chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
     public TenantContextBuilder WithProperty(string key, string value)
     {
-        // Stryker disable once statement : Guard clause defensively duplicated by inner Dictionary indexer
-        ArgumentNullException.ThrowIfNull(key);
         _properties[key] = value;
         return this;
     }

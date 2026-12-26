@@ -1,37 +1,54 @@
-# Level 08: OpenTelemetry Tracing & Testing Test Doubles
+# Showcase Level 08: Custom Extensibility & Seam Replacement
 
-Learn how to observe and test multi-tenant applications effectively.
+> **Showcase Source:** [`samples/EricksonLopez.MultiTenancy.Showcase/Levels/Level08_Customization/CustomizationDemo.cs`](../../samples/EricksonLopez.MultiTenancy.Showcase/Levels/Level08_Customization/CustomizationDemo.cs)  
+> **Packages Covered:** `EricksonLopez.MultiTenancy.Abstractions`, `EricksonLopez.MultiTenancy`, `EricksonLopez.MultiTenancy.AspNetCore`
 
-## Distributed Tracing with `EricksonLopez.MultiTenancy.OpenTelemetry`
+---
+
+## 1. Overview
+
+Level 08 implements every extensibility interface natively without modifying library source:
+- **`CustomEnterpriseTenant : ITenantInfo`** typed model registered with `services.AddMultiTenancy<CustomEnterpriseTenant>()`.
+- **`CustomApiKeyTenantResolutionStrategy : ITenantResolutionStrategy`** validating a custom protocol token.
+- **`CustomEnterpriseTenantStore : ITenantLookupStore<CustomEnterpriseTenant>`** supporting typed and untyped streaming/lookups.
+- **`CustomBranchScopeValidator : IBranchScopeValidator`** authorizing branch pins inside 1:N holding architectures.
+
+---
+
+## 2. Compiled Showcase Walkthrough (`CustomizationDemo.cs`)
 
 ```csharp
-builder.Services.AddOpenTelemetry()
-    .WithTracing(tracing => tracing
-        .AddSource("EricksonLopez.MultiTenancy")
-        .AddConsoleExporter());
-```
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using EricksonLopez.MultiTenancy;
+using EricksonLopez.MultiTenancy.AspNetCore;
+using EricksonLopez.MultiTenancy.Showcase.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
 
-Automatically tags every `Activity` with `tenant.id` and `tenant.name` attributes and propagates context via W3C Baggage headers!
-
-## Unit & Integration Testing with `EricksonLopez.MultiTenancy.Testing`
-
-```csharp
-[Fact]
-public async Task OrderService_Processes_For_Correct_Tenant()
+public record CustomEnterpriseTenant : ITenantInfo
 {
-    // Arrange: Build test tenant context using fluent builder
-    var context = new TenantContextBuilder()
-        .WithId(Guid.NewGuid())
-        .WithName("Test Corp")
-        .BuildContext();
+    public TenantId Id { get; init; } = TenantId.NewId();
+    public string Name { get; init; } = string.Empty;
+    public string? ConnectionString { get; init; }
+    public bool IsActive { get; init; } = true;
+    public IReadOnlyDictionary<string, string> Properties { get; init; } = new Dictionary<string, string>();
+    public string SubscriptionPlan { get; init; } = "EnterprisePlus";
+    public int MaxConcurrentConnections { get; init; } = 500;
+}
 
-    var fakeStore = new FakeTenantStore(context.Tenant!);
-    var service = new OrderService(context, fakeStore);
-
-    // Act
-    var result = await service.GetOrdersAsync();
-
-    // Assert
-    result.IsSuccess.Should().BeTrue();
+public sealed class CustomBranchScopeValidator(HashSet<Guid> authorizedBranches) : IBranchScopeValidator
+{
+    public ValueTask<bool> IsBranchAuthorizedAsync(
+        TenantId tenantId, Guid? companyId, Guid branchId, CancellationToken ct = default) =>
+        ValueTask.FromResult(!tenantId.IsEmpty && companyId.HasValue && authorizedBranches.Contains(branchId));
 }
 ```
+
+---
+
+## 3. Navigation
+
+- **Previous Level:** [Level 07 — Scalability, DB-per-Tenant & Caching](level-07-native-aot-and-performance.md)
+- **Next Level:** [Level 09 — Observability & Health Checks](level-09-observability.md)

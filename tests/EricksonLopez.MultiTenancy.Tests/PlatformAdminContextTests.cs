@@ -1,4 +1,5 @@
 // Copyright © Erickson Lopez. MIT License.
+using System;
 using AwesomeAssertions;
 using Xunit;
 
@@ -15,13 +16,17 @@ public class PlatformAdminContextTests
         context.AuditReason.Should().BeNull();
     }
 
-    [Fact]
-    public void Constructor_DefaultArguments_EnablesAdminWithNullAuditReason()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Constructor_EnabledAdminWithoutAuditReason_ThrowsArgumentException(string? invalidReason)
     {
-        var context = new PlatformAdminContext();
+        var actDefault = () => new PlatformAdminContext();
+        actDefault.Should().Throw<ArgumentException>().WithParameterName("auditReason");
 
-        context.IsPlatformAdmin.Should().BeTrue();
-        context.AuditReason.Should().BeNull();
+        var actExplicit = () => new PlatformAdminContext(isPlatformAdmin: true, auditReason: invalidReason);
+        actExplicit.Should().Throw<ArgumentException>().WithParameterName("auditReason");
     }
 
     [Fact]
@@ -40,5 +45,9 @@ public class PlatformAdminContextTests
 
         context.IsPlatformAdmin.Should().BeFalse();
         context.AuditReason.Should().Be("Read-only Observation");
+
+        var disabledNoReason = new PlatformAdminContext(isPlatformAdmin: false, auditReason: null);
+        disabledNoReason.IsPlatformAdmin.Should().BeFalse();
+        disabledNoReason.AuditReason.Should().BeNull();
     }
 }

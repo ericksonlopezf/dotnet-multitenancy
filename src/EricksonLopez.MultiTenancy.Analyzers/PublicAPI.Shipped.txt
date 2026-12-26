@@ -1,0 +1,32 @@
+#nullable enable
+EricksonLopez.MultiTenancy.Analyzers.DapperWithoutTenantAnalyzer
+EricksonLopez.MultiTenancy.Analyzers.DapperWithoutTenantAnalyzer.DapperWithoutTenantAnalyzer() -> void
+EricksonLopez.MultiTenancy.Analyzers.DapperWithoutTenantCodeFixProvider
+EricksonLopez.MultiTenancy.Analyzers.DapperWithoutTenantCodeFixProvider.DapperWithoutTenantCodeFixProvider() -> void
+EricksonLopez.MultiTenancy.Analyzers.SuperuserConnectionStringAnalyzer
+EricksonLopez.MultiTenancy.Analyzers.SuperuserConnectionStringAnalyzer.SuperuserConnectionStringAnalyzer() -> void
+EricksonLopez.MultiTenancy.Analyzers.TenantContextInSingletonAnalyzer
+EricksonLopez.MultiTenancy.Analyzers.TenantContextInSingletonAnalyzer.TenantContextInSingletonAnalyzer() -> void
+EricksonLopez.MultiTenancy.Analyzers.TenantContextStaticFieldAnalyzer
+EricksonLopez.MultiTenancy.Analyzers.TenantContextStaticFieldAnalyzer.TenantContextStaticFieldAnalyzer() -> void
+EricksonLopez.MultiTenancy.Analyzers.TenantContextStaticFieldCodeFixProvider
+EricksonLopez.MultiTenancy.Analyzers.TenantContextStaticFieldCodeFixProvider.TenantContextStaticFieldCodeFixProvider() -> void
+const EricksonLopez.MultiTenancy.Analyzers.DapperWithoutTenantAnalyzer.DiagnosticId = "ELMT003" -> string!
+const EricksonLopez.MultiTenancy.Analyzers.DapperWithoutTenantAnalyzer.TenantParameterNamesConfigKey = "dotnet_diagnostic.ELMT003.tenant_parameter_names" -> string!
+const EricksonLopez.MultiTenancy.Analyzers.SuperuserConnectionStringAnalyzer.DiagnosticId = "ELMT004" -> string!
+const EricksonLopez.MultiTenancy.Analyzers.TenantContextInSingletonAnalyzer.DiagnosticId = "ELMT002" -> string!
+const EricksonLopez.MultiTenancy.Analyzers.TenantContextStaticFieldAnalyzer.DiagnosticId = "ELMT001" -> string!
+override EricksonLopez.MultiTenancy.Analyzers.DapperWithoutTenantAnalyzer.Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext! context) -> void
+override EricksonLopez.MultiTenancy.Analyzers.DapperWithoutTenantAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>
+override EricksonLopez.MultiTenancy.Analyzers.SuperuserConnectionStringAnalyzer.Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext! context) -> void
+override EricksonLopez.MultiTenancy.Analyzers.SuperuserConnectionStringAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>
+override EricksonLopez.MultiTenancy.Analyzers.TenantContextInSingletonAnalyzer.Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext! context) -> void
+override EricksonLopez.MultiTenancy.Analyzers.TenantContextInSingletonAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>
+override EricksonLopez.MultiTenancy.Analyzers.TenantContextStaticFieldAnalyzer.Initialize(Microsoft.CodeAnalysis.Diagnostics.AnalysisContext! context) -> void
+override EricksonLopez.MultiTenancy.Analyzers.TenantContextStaticFieldAnalyzer.SupportedDiagnostics.get -> System.Collections.Immutable.ImmutableArray<Microsoft.CodeAnalysis.DiagnosticDescriptor!>
+override sealed EricksonLopez.MultiTenancy.Analyzers.DapperWithoutTenantCodeFixProvider.FixableDiagnosticIds.get -> System.Collections.Immutable.ImmutableArray<string!>
+override sealed EricksonLopez.MultiTenancy.Analyzers.DapperWithoutTenantCodeFixProvider.GetFixAllProvider() -> Microsoft.CodeAnalysis.CodeFixes.FixAllProvider!
+override sealed EricksonLopez.MultiTenancy.Analyzers.DapperWithoutTenantCodeFixProvider.RegisterCodeFixesAsync(Microsoft.CodeAnalysis.CodeFixes.CodeFixContext context) -> System.Threading.Tasks.Task!
+override sealed EricksonLopez.MultiTenancy.Analyzers.TenantContextStaticFieldCodeFixProvider.FixableDiagnosticIds.get -> System.Collections.Immutable.ImmutableArray<string!>
+override sealed EricksonLopez.MultiTenancy.Analyzers.TenantContextStaticFieldCodeFixProvider.GetFixAllProvider() -> Microsoft.CodeAnalysis.CodeFixes.FixAllProvider!
+override sealed EricksonLopez.MultiTenancy.Analyzers.TenantContextStaticFieldCodeFixProvider.RegisterCodeFixesAsync(Microsoft.CodeAnalysis.CodeFixes.CodeFixContext context) -> System.Threading.Tasks.Task!

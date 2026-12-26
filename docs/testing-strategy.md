@@ -1,6 +1,6 @@
 # Testing Strategy & Quality Gates — EricksonLopez.MultiTenancy
 
-This document describes the testing philosophy, quality metrics, test suite composition, and mutation testing gate mechanics for the `EricksonLopez.MultiTenancy` ecosystem.
+This document describes the testing philosophy, quality metrics, 18-project test suite composition, and Stryker.NET mutation testing gate mechanics for `EricksonLopez.MultiTenancy` (`v3.0.0`).
 
 > For CI/CD pipeline architecture and workflow automation, see [ci-cd-and-quality.md](ci-cd-and-quality.md).
 
@@ -8,71 +8,73 @@ This document describes the testing philosophy, quality metrics, test suite comp
 
 ## 1. Quality Objectives & Target Metrics
 
-The goal of the `EricksonLopez.MultiTenancy` testing strategy is to guarantee that **every architectural invariant, boundary, and public API is exhaustively verified** with deterministic execution, zero flaky tests, and zero unhandled mutation vectors.
+The `EricksonLopez.MultiTenancy` testing strategy ensures that every architectural invariant, fail-closed security boundary, 5-Plane transition, and public API across all **16 production packages** (`net10.0` + `netstandard2.0`) is verified deterministically across **18 test projects**.
 
 | Metric | Target | Current Status | Gate Enforcement |
 | :--- | :---: | :---: | :---: |
-| **Line Coverage** | **100.00%** | **100.00%** (15/15 packages) | Required before PR merge |
-| **Branch Coverage** | **100.00%** | **100.00%** (15/15 packages) | Required before PR merge |
-| **Method Coverage** | **100.00%** | **100.00%** (15/15 packages) | Required before PR merge |
-| **Mutation Score (Stryker)** | **>= 95.00%** | **100.00%** (Break: <95%, Warn: >=95%, Low: >=98%, High: 100%) | Verified in `publish.yml` & `mutation-testing.yml` |
-| **Native AOT Smoke Test** | **100% Pass** | **100% Pass** (`AotSmokeTest`) | Verified in CI on .NET SDK 10.0.x |
+| **Line Coverage** | **100.00%** | **100.00%** (16/16 packages) | Required before PR merge |
+| **Branch Coverage** | **100.00%** | **100.00%** (16/16 packages) | Required before PR merge |
+| **Method Coverage** | **100.00%** | **100.00%** (16/16 packages) | Required before PR merge |
+| **Mutation Score (Stryker)** | **>= 95.00%** | **100.00%** (`high: 100`, `low: 98`, `break: 95`) | Verified in `publish.yml` & `mutation-testing.yml` |
+| **Native AOT Smoke Test** | **100% Pass** | **100% Pass** (`AotSmokeTest`) | Verified in `aot-smoke-test.yml` |
 
 ---
 
-## 2. Package Quality Tracking Matrix
+## 2. Package Quality Tracking Matrix (18 Test Projects)
 
 | Component | Type | Line Cov | Branch Cov | Method Cov | Stryker Score | Status |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| `EricksonLopez.MultiTenancy.Abstractions` | Public API / Contract | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
-| `EricksonLopez.MultiTenancy` (Core) | Core Engine / Scope Factory | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
-| `EricksonLopez.MultiTenancy.Analyzers` | Roslyn Analyzers | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
-| `EricksonLopez.MultiTenancy.AspNetCore` | Web Resolution / Middleware | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
-| `EricksonLopez.MultiTenancy.Authentication` | Per-Tenant Auth Schemes | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
-| `EricksonLopez.MultiTenancy.Configuration` | IConfiguration Store | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
-| `EricksonLopez.MultiTenancy.Dapper` | Parameter Helpers | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
+| `EricksonLopez.MultiTenancy.Abstractions` | Contracts, `TenantId` & 5-Plane Model | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
+| `EricksonLopez.MultiTenancy` (Core) | Core Engine, Scopes & Job Executor | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
+| `EricksonLopez.MultiTenancy.Analyzers` | Roslyn Analyzers (`ELMT001`–`ELMT004`) | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
+| `EricksonLopez.MultiTenancy.AspNetCore` | HTTP Ingress, Multi-Plane & SignalR | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
+| `EricksonLopez.MultiTenancy.Authentication` | Per-Tenant Auth & Cookie Events | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
+| `EricksonLopez.MultiTenancy.Caching` | `IDistributedCache` Tenant Decorator | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
+| `EricksonLopez.MultiTenancy.Configuration` | `IConfiguration` Tenant Store | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
+| `EricksonLopez.MultiTenancy.Dapper` | Explicit Parameter Builders | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
 | `EricksonLopez.MultiTenancy.OpenTelemetry` | Distributed Tracing & Metrics | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
-| `EricksonLopez.MultiTenancy.PostgreSql` | PostgreSQL RLS / SET LOCAL | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
-| `EricksonLopez.MultiTenancy.SqlServer` | SQL Server SESSION_CONTEXT | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
+| `EricksonLopez.MultiTenancy.PostgreSql` | PostgreSQL `SET LOCAL` RLS & Store | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
+| `EricksonLopez.MultiTenancy.SqlServer` | SQL Server `SESSION_CONTEXT` | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
 | `EricksonLopez.MultiTenancy.MySql` | MySQL Session Variables | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
 | `EricksonLopez.MultiTenancy.MariaDb` | MariaDB Session Variables | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
-| `EricksonLopez.MultiTenancy.Oracle` | Oracle VPD / DBMS_SESSION | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
-| `EricksonLopez.MultiTenancy.Sqlite` | SQLite DB-Per-Tenant / Schema | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
-| `EricksonLopez.MultiTenancy.Testing` | Test Doubles & Harnesses | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
-| `EricksonLopez.MultiTenancy.ArchitectureTests` | Architecture & Boundaries | N/A | N/A | N/A | N/A | **PASSED** |
+| `EricksonLopez.MultiTenancy.Oracle` | Oracle VPD (`DBMS_SESSION`) | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
+| `EricksonLopez.MultiTenancy.Sqlite` | SQLite DB-Per-Tenant & Temp Table | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
+| `EricksonLopez.MultiTenancy.Testing` | Test Doubles & ADO.NET Fakes | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
+| `EricksonLopez.MultiTenancy.ArchitectureTests` | ArchUnitNET & BCL `System.Reflection` Boundaries | N/A | N/A | N/A | N/A | **PASSED** |
+| `EricksonLopez.MultiTenancy.AotSmokeTest` | Native AOT (`PublishAot=true`) Smoke Test | N/A | N/A | N/A | N/A | **PASSED** |
 
 ---
 
 ## 3. Test Suites & Architecture Rules
 
-### 3.1 Unit Tests (15 Packages)
+### 3.1 Unit & Adversarial Security Tests (16 Package Test Projects)
 
-Each source package has a corresponding test project in `/tests/`. Tests cover:
-- All public API surface methods and extension points.
-- Edge cases for `TenantId` parsing, equality, and JSON serialization.
-- Resolution strategy priority and conflict detection.
-- Accessor write-once enforcement.
-- Store operations (get, lookup, caching, eviction).
+Each of the 16 `src/` packages has a dedicated `tests/EricksonLopez.MultiTenancy.*.Tests` xUnit project verifying:
+- `TenantId` parsing, equality, comparisons, and `System.Text.Json` serialization.
+- 5-Plane (`Unspecified`, `Control`, `Tenant`, `M2M`, `Bootstrap`) and 1:N Holding (`Tenant -> Company -> Branch`) anti-contamination rules.
+- HTTP resolution precedence, ADR-008 fail-closed conflict detection (`409 Conflict` / `TenantResolutionConflictException`), principal anti-spoofing, and SignalR scope isolation.
+- Atomic write-once `ScopedTenantContextAccessor`, out-of-order lexical scope disposal safety, and `MultiTenantJobExecutor` per-company fault isolation.
+- `TenantDistributedCacheDecorator` key prefixing (`t:{tenantId:N}:{key}`) and fail-closed unresolved/inactive tenant rejection.
+- Store lookups, 64-stripe `CachedTenantStore` stampede protection, and database transaction-wrapper socket severing on session-reset failure.
 
 ### 3.2 Architecture & Boundary Tests (`ArchitectureTests`)
 
-- Verified with **ArchUnitNET** and **NetArchTest.Rules**.
-- Enforces zero dependency leakage from `Abstractions` to database SDKs (`Npgsql`, `Microsoft.Data.SqlClient`).
+- Verified with **ArchUnitNET** and **BCL `System.Reflection`**.
+- Enforces zero dependency leakage from `Abstractions` to database SDKs or ASP.NET Core.
 - Ensures `ITenantContextAccessor` cannot be registered as a Singleton.
-- Enforces Native AOT rules (no unannotated reflection, no `MakeGenericType` in request pipelines).
-- Verifies that L5 Dialect packages do not reference ASP.NET Core Http.
+- Verifies that the 6 SQL dialect packages do not reference ASP.NET Core or `EricksonLopez.MultiTenancy.Dapper`.
 
-### 3.3 Analyzer Verification (`Analyzers.Tests`)
+### 3.3 Roslyn Analyzer & CodeFix Verification (`Analyzers.Tests`)
 
-Uses `Microsoft.CodeAnalysis.CSharp.Workspaces` to verify diagnostics and code fixes for:
-- `ELMT001`: Static tenant context field detection.
-- `ELMT002`: Captive tenant context in singleton service detection.
-- `ELMT003`: Dapper execution without tenant parameter detection.
+Uses `Microsoft.CodeAnalysis.CSharp.Workspaces` to verify diagnostics and code fixes across all four rules:
+- `ELMT001`: Static tenant/multi-plane context field & property detection + `static` removal CodeFix.
+- `ELMT002`: Captive tenant context in `Singleton` registrations, C# 12 primary constructors, caches, and `IHostedService`/`BackgroundService` workers.
+- `ELMT003`: Dapper execution without tenant/organization/multi-plane parameters + `.editorconfig` customization + CodeFix.
+- `ELMT004`: Superuser connection string detection (`postgres`, `sa`, `root`, `sys`, `system`, etc.) across literals, interpolations, concatenations, and URIs.
 
 ### 3.4 Native AOT Smoke Test (`AotSmokeTest`)
 
-- Validates that the full ecosystem compiles and executes under Native AOT on the current .NET SDK.
-- Exercises core DI registration, accessor, and scope factory without reflection fallbacks.
+- Compiles and executes under `PublishAot=true` in CI (`aot-smoke-test.yml`) across the 13 AOT-compatible runtime packages (`SqlServer` and `Oracle` are explicitly `IsAotCompatible=false` due to upstream driver reflection).
 
 ---
 
@@ -82,28 +84,25 @@ Uses `Microsoft.CodeAnalysis.CSharp.Workspaces` to verify diagnostics and code f
 
 | Level | Score Threshold | Meaning |
 | :--- | :---: | :--- |
-| **High** | >= 100% | All mutants killed |
-| **Low** | >= 98% | Acceptable |
-| **Warning** | >= 95% | Approaching break |
-| **Break** | < 95% | Gate fails — blocks publish |
+| **High** | `>= 100%` | All mutants killed |
+| **Low** | `>= 98%` | Acceptable |
+| **Break** | `< 95%` | Gate fails — blocks publish |
 
 ### Execution
 
-Mutation testing runs across all 15 packages in parallel via a GitHub Actions matrix (see `mutation-testing.yml`). Results are aggregated by `scripts/record-stryker-result.js` into per-package JSON summary files and evaluated by `scripts/verify-mutation-gate.js` which blocks package publishing in `publish.yml` if any package score falls below 95%.
+Mutation testing runs across all **16 production packages** (`16` `stryker*-config.json` profiles enforced 1:1 by `scripts/verify-compliance.ps1`) via a GitHub Actions matrix (`mutation-testing.yml`, `concurrency: 2`). Results are evaluated by `scripts/verify-mutation-gate.js`, blocking `publish.yml` if any package drops below `95%`.
 
 ### Running Locally
 
 ```bash
-# Install Stryker globally
-dotnet tool install --global dotnet-stryker
-
-# Build solution first
+dotnet tool restore
 dotnet build EricksonLopez.MultiTenancy.slnx --configuration Release
 
-# Run mutation testing for a specific package (e.g., Core)
+# Core package
 dotnet stryker --config-file stryker-config.json
 
-# Run for a specific dialect package
+# Specific package (e.g., Caching or PostgreSQL)
+dotnet stryker --config-file stryker-caching-config.json
 dotnet stryker --config-file stryker-postgresql-config.json
 ```
 
@@ -111,17 +110,12 @@ dotnet stryker --config-file stryker-postgresql-config.json
 
 ## 5. Coverage Collection
 
-Code coverage is collected using **Coverlet** (`coverlet.msbuild` and `coverlet.collector`) with dual format output:
-
-- `opencover` — consumed by SonarCloud
-- `cobertura` — consumed by Codecov
+Code coverage is collected using **Coverlet** (`coverlet.msbuild` and `coverlet.collector`) in `opencover` (SonarCloud) and `cobertura` (Codecov) formats:
 
 ```bash
-dotnet test EricksonLopez.MultiTenancy.slnx `
-  --configuration Release `
-  --no-build `
-  --collect:"XPlat Code Coverage" `
+dotnet test EricksonLopez.MultiTenancy.slnx \
+  --configuration Release \
+  --no-build \
+  --collect:"XPlat Code Coverage" \
   -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover,cobertura
 ```
-
-Coverage reports are uploaded to [Codecov](https://codecov.io/gh/ericksonlopezf/dotnet-multitenancy) on every CI run.

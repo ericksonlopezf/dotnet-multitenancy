@@ -20,7 +20,7 @@ public sealed class DelegateTenantResolutionStrategy : ITenantResolutionStrategy
     /// Initializes a new instance of the <see cref="DelegateTenantResolutionStrategy"/> class.
     /// </summary>
     /// <param name="resolver">The custom delegate function used to resolve the tenant identifier.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="resolver"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="resolver"/> is <see langword="null"/>.</exception>
     public DelegateTenantResolutionStrategy(Func<CancellationToken, ValueTask<Result<TenantId>>> resolver)
     {
         _resolver = resolver ?? throw new ArgumentNullException(nameof(resolver));

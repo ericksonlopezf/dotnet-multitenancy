@@ -1,18 +1,18 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
+using System.Collections.Generic;
+using System.Data.Common;
 using System.Threading;
 using System.Threading.Tasks;
 using EricksonLopez.MultiTenancy;
+using EricksonLopez.MultiTenancy.Jobs;
 using EricksonLopez.MultiTenancy.Showcase.Infrastructure;
+using EricksonLopez.MultiTenancy.Testing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace EricksonLopez.MultiTenancy.Showcase.Levels.Level05_BackgroundProcessing;
 
-/// <summary>
-/// Level 5 — Background Processing: Isolated DI scopes and deterministic execution for non-HTTP background jobs.
-/// </summary>
 public static class BackgroundProcessingDemo
 {
     /// <summary>
@@ -34,12 +34,8 @@ public static class BackgroundProcessingDemo
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
-        /// <summary>
-        /// Executes a tenant-isolated background task deterministically.
-        /// </summary>
         public async Task<int> ProcessInvoicesForTenantAsync(TenantId tenantId, CancellationToken ct = default)
         {
-            // 1. Fetch tenant metadata from store
             var storeResult = await _tenantStore.GetTenantAsync(tenantId, ct);
             if (!storeResult.IsSuccess)
             {
@@ -47,25 +43,23 @@ public static class BackgroundProcessingDemo
             }
 
             var tenant = storeResult.Value;
-
-            // 2. Create isolated DI scope with pre-populated tenant context
-            // Source = BackgroundJob for audit log trail
             await using var scope = _scopeFactory.CreateScope(tenant, TenantResolutionSource.BackgroundJob);
 
-            // 3. Resolve tenant-scoped dependencies from the scope's ServiceProvider
             var tenantContext = scope.TenantContext;
             var invoiceRepository = scope.ServiceProvider.GetRequiredService<IInvoiceRepository>();
 
-            _logger.LogInformation(
-                "Processing background job for tenant '{TenantName}' (ID: {TenantId}, Source: {Source})",
-                tenant.Name,
-                tenant.Id,
-                tenantContext.Source);
+            if (_logger.IsEnabled(LogLevel.Information))
+            {
+                _logger.LogInformation(
+                    "Processing background job for tenant '{TenantName}' (ID: {TenantId}, Source: {Source})",
+                    tenant.Name,
+                    tenant.Id,
+                    tenantContext.Source);
+            }
 
-            // 4. Perform domain logic within isolation boundary
             var invoices = await invoiceRepository.GetAllAsync(ct);
             int count = 0;
-            foreach (var inv in invoices)
+            foreach (var _ in invoices)
             {
                 count++;
             }
@@ -75,31 +69,115 @@ public static class BackgroundProcessingDemo
     }
 
     /// <summary>
-    /// Demonstrates AmbientTenantContextHolder for decoupled workers where DI scopes are unavailable.
-    /// Also covers TenantResolutionSource.MessageMetadata for message-bus driven tenant resolution.
+    /// Sample discovery service enumerating active (TenantId, CompanyId) pairs for 1:N Holding batch jobs.
     /// </summary>
+    public sealed class ShowcaseCompanyDiscoveryService : ITenantCompanyDiscoveryService
+    {
+        public Task<IReadOnlyList<TenantCompanyScope>> GetActiveCompaniesAsync(CancellationToken cancellationToken = default)
+        {
+            IReadOnlyList<TenantCompanyScope> scopes =
+            [
+                new TenantCompanyScope(SeedTenants.AcmeId, Guid.NewGuid()),
+                new TenantCompanyScope(SeedTenants.GlobexId, Guid.NewGuid())
+            ];
+            return Task.FromResult(scopes);
+        }
+    }
+
     public static void DemonstrateAmbientContextAndMessageResolution()
     {
-        Console.WriteLine("--- Demonstrating AmbientTenantContextHolder ---");
+        Console.WriteLine("--- Demonstrating AmbientTenantContextHolder & AmbientMultiPlaneContextAccessor ---");
 
-        // AmbientTenantContextHolder.Current is null by default outside a scope
         ITenantContext? initialCurrent = AmbientTenantContextHolder.Current;
         Console.WriteLine($"Before scope: AmbientTenantContextHolder.Current is null = {initialCurrent is null}");
 
-        // Establish an ambient context for a message-bus consumer that reads tenant from message metadata
-        var tenantInfo = new TenantInfo(TenantId.Create("11111111-1111-1111-1111-111111111111"), "message-tenant");
-        // TenantResolutionSource.MessageMetadata represents tenant ID embedded in message headers/envelope
+        var tenantInfo = SeedTenants.CreateAcme();
         ITenantContext messageContext = TenantContext.Create(tenantInfo, TenantResolutionSource.MessageMetadata);
 
         using (AmbientTenantContextHolder.SetCurrentScoped(messageContext))
         {
-            // Within this scope, AmbientTenantContextHolder.Current returns the message-bound context
             ITenantContext? current = AmbientTenantContextHolder.Current;
             Console.WriteLine($"Inside scope: Current tenant = '{current?.Tenant?.Name}', Source = {current?.Source}");
         }
 
-        // After disposal the previous (null) context is automatically restored
-        ITenantContext? afterScope = AmbientTenantContextHolder.Current;
-        Console.WriteLine($"After scope: AmbientTenantContextHolder.Current is null = {afterScope is null}");
+        // Exercise all MultiPlaneExecutionContext factory methods & AmbientMultiPlaneContextAccessor.BeginScope
+        var planeAccessor = new AmbientMultiPlaneContextAccessor();
+        var controlCtx = MultiPlaneExecutionContext.ForControlPlane(operatorUserId: Guid.NewGuid(), isBackgroundExecution: true);
+        var tenantCtx = MultiPlaneExecutionContext.ForTenant(SeedTenants.AcmeId, userId: Guid.NewGuid());
+        var holdingCtx = MultiPlaneExecutionContext.ForHoldingCompany(SeedTenants.AcmeId, Guid.NewGuid());
+        var m2mCtx = MultiPlaneExecutionContext.ForM2M(SeedTenants.AcmeId, Guid.NewGuid());
+        var bootstrapCtx = MultiPlaneExecutionContext.ForBootstrap("bootstrap-001");
+        var unauthCtx = MultiPlaneExecutionContext.Unauthenticated("trace-001");
+
+        using (planeAccessor.BeginScope(controlCtx))
+        {
+            using (planeAccessor.BeginScope(holdingCtx))
+            {
+                Console.WriteLine($"Nested MultiPlane scope: Plane={planeAccessor.Current.Plane}, Company={planeAccessor.Current.CompanyId}");
+            }
+
+            Console.WriteLine($"Restored outer MultiPlane scope: Plane={planeAccessor.Current.Plane}");
+        }
+
+        Console.WriteLine($"Factory samples: Tenant={tenantCtx.Plane}, M2M={m2mCtx.Plane}, Bootstrap={bootstrapCtx.Plane}, Unauth={unauthCtx.Plane}");
+    }
+
+    public static async Task RunBackgroundProcessingDemoAsync(CancellationToken ct = default)
+    {
+        Console.WriteLine("=== Level 5: Background Processing & 1:N Holding Job Execution ===");
+
+        DemonstrateAmbientContextAndMessageResolution();
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddMultiTenancy();
+        services.AddInMemoryTenantStore<TenantInfo>(store =>
+        {
+            store.AddOrUpdate(SeedTenants.CreateAcme());
+            store.AddOrUpdate(SeedTenants.CreateGlobex());
+        });
+        services.AddScoped<DbConnection, FakeDbConnection>();
+        services.AddScoped<IInvoiceRepository, InvoiceRepository>();
+        services.AddScoped<TenantJobProcessor>();
+        services.AddMultiTenantJobExecutor<ShowcaseCompanyDiscoveryService>();
+
+        await using var sp = services.BuildServiceProvider();
+
+        // 1. Single-tenant background job processor via ITenantScopeFactory
+        using (var jobScope = sp.CreateScope())
+        {
+            var processor = jobScope.ServiceProvider.GetRequiredService<TenantJobProcessor>();
+            _ = await processor.ProcessInvoicesForTenantAsync(SeedTenants.AcmeId, ct);
+        }
+
+        // 2. 1:N Holding MultiTenantJobExecutor (Control Plane + Per-Company Isolated Scopes)
+        var executor = sp.GetRequiredService<IMultiTenantJobExecutor>();
+        await executor.ExecuteInControlPlaneAsync(
+            "catalog-sync",
+            (planeSp, _) =>
+            {
+                var mp = planeSp.GetRequiredService<IMultiPlaneContext>();
+                if (mp.Plane != ExecutionPlane.Control)
+                {
+                    throw new InvalidOperationException("Expected Control execution plane.");
+                }
+                return Task.CompletedTask;
+            },
+            ct);
+
+        var processedCompanies = await executor.ForEachActiveCompanyAsync(
+            "nightly-reconciliation",
+            (companyScope, companySp, token) =>
+            {
+                var mp = companySp.GetRequiredService<IMultiPlaneContext>();
+                var emptyScope = new TenantCompanyScope();
+                var isSame = companyScope == emptyScope;
+                var isDiff = companyScope != emptyScope;
+                Console.WriteLine($"Executed isolated company job: Tenant={companyScope.TenantId}, Company={companyScope.CompanyId}, Plane={mp.Plane}, Same={isSame}, Diff={isDiff}");
+                return Task.CompletedTask;
+            },
+            ct);
+
+        Console.WriteLine($"MultiTenantJobExecutor completed {processedCompanies} active company scopes.");
     }
 }

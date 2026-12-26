@@ -14,12 +14,14 @@ public sealed class TestTenantContext : ITenantContext, ITenantContextAccessor
 
     /// <inheritdoc />
     [MemberNotNullWhen(true, nameof(Tenant))]
-    public bool IsResolved => Tenant is not null && Tenant.Id != TenantId.Empty;
+    public bool IsResolved => Tenant is not null && !Tenant.Id.IsEmpty && Tenant.IsActive;
 
     /// <inheritdoc />
     public TenantResolutionSource Source { get; set; } = TenantResolutionSource.None;
 
     /// <inheritdoc />
+    /// <exception cref="TenantNotFoundException">No tenant has been resolved or the resolved tenant has an empty identifier.</exception>
+    /// <exception cref="TenantInactiveException">The resolved tenant is inactive.</exception>
     [SuppressMessage("Major Code Smell", "S2372:Exceptions should not be thrown from property getters", Justification = "RequiredTenant explicitly guarantees fail-fast invariant semantics when no tenant is resolved.")]
     public ITenantInfo RequiredTenant
     {
@@ -30,14 +32,14 @@ public sealed class TestTenantContext : ITenantContext, ITenantContextAccessor
                 throw new TenantNotFoundException("No tenant has been resolved in the current test execution context.");
             }
 
+            if (Tenant.Id.IsEmpty)
+            {
+                throw new TenantNotFoundException("The resolved tenant is invalid or has an empty identifier.");
+            }
+
             if (!Tenant.IsActive)
             {
                 throw new TenantInactiveException(Tenant.Id);
-            }
-
-            if (!IsResolved)
-            {
-                throw new TenantNotFoundException("The resolved tenant is invalid or has an empty identifier.");
             }
 
             return Tenant;
@@ -78,8 +80,10 @@ public sealed class TestTenantContext : ITenantContext, ITenantContextAccessor
     /// </summary>
     /// <param name="tenantName">The optional display name for the generated tenant.</param>
     /// <returns>A configured <see cref="TestTenantContext"/> instance.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="tenantName"/> is <see langword="null"/>.</exception>
     public static TestTenantContext Create(string tenantName = "Test Tenant")
     {
+        ArgumentNullException.ThrowIfNull(tenantName);
         var tenant = new TenantInfo(TenantId.NewId(), tenantName, isActive: true);
         return new TestTenantContext(tenant, TenantResolutionSource.ExplicitScope);
     }

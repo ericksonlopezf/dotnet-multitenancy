@@ -1,0 +1,238 @@
+#nullable enable
+EricksonLopez.MultiTenancy.Testing.FakeDbCommand
+EricksonLopez.MultiTenancy.Testing.FakeDbCommand.DataReaderFactory.get -> System.Func<EricksonLopez.MultiTenancy.Testing.FakeDbCommand!, System.Data.Common.DbDataReader!>?
+EricksonLopez.MultiTenancy.Testing.FakeDbCommand.DataReaderFactory.set -> void
+EricksonLopez.MultiTenancy.Testing.FakeDbCommand.FakeDbCommand() -> void
+EricksonLopez.MultiTenancy.Testing.FakeDbConnection
+EricksonLopez.MultiTenancy.Testing.FakeDbConnection.ClientId.get -> string!
+EricksonLopez.MultiTenancy.Testing.FakeDbConnection.ClientId.set -> void
+EricksonLopez.MultiTenancy.Testing.FakeDbConnection.Commands.get -> System.Collections.Generic.List<EricksonLopez.MultiTenancy.Testing.FakeDbCommand!>!
+EricksonLopez.MultiTenancy.Testing.FakeDbConnection.DataReaderFactory.get -> System.Func<EricksonLopez.MultiTenancy.Testing.FakeDbCommand!, System.Data.Common.DbDataReader!>?
+EricksonLopez.MultiTenancy.Testing.FakeDbConnection.DataReaderFactory.set -> void
+EricksonLopez.MultiTenancy.Testing.FakeDbConnection.FakeDbConnection() -> void
+EricksonLopez.MultiTenancy.Testing.FakeDbConnection.RecordCommands.get -> bool
+EricksonLopez.MultiTenancy.Testing.FakeDbConnection.RecordCommands.set -> void
+EricksonLopez.MultiTenancy.Testing.FakeDbConnection.Transactions.get -> System.Collections.Generic.List<EricksonLopez.MultiTenancy.Testing.FakeDbTransaction!>!
+EricksonLopez.MultiTenancy.Testing.FakeDbDataReader
+EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.FakeDbDataReader(System.Collections.Generic.IEnumerable<string!>! columnNames, System.Collections.Generic.IEnumerable<object?[]!>! rows) -> void
+EricksonLopez.MultiTenancy.Testing.FakeDbParameter
+EricksonLopez.MultiTenancy.Testing.FakeDbParameter.FakeDbParameter() -> void
+EricksonLopez.MultiTenancy.Testing.FakeDbParameterCollection
+EricksonLopez.MultiTenancy.Testing.FakeDbParameterCollection.FakeDbParameterCollection() -> void
+EricksonLopez.MultiTenancy.Testing.FakeDbTransaction
+EricksonLopez.MultiTenancy.Testing.FakeDbTransaction.FakeDbTransaction(System.Data.Common.DbConnection! connection, System.Data.IsolationLevel isolationLevel) -> void
+EricksonLopez.MultiTenancy.Testing.FakeDbTransaction.IsCommitted.get -> bool
+EricksonLopez.MultiTenancy.Testing.FakeDbTransaction.IsDisposed.get -> bool
+EricksonLopez.MultiTenancy.Testing.FakeDbTransaction.IsRolledBack.get -> bool
+EricksonLopez.MultiTenancy.Testing.FakeTenantResolutionStrategy
+EricksonLopez.MultiTenancy.Testing.FakeTenantResolutionStrategy.FakeTenantResolutionStrategy(EricksonLopez.MultiTenancy.TenantId tenantId, string! strategyName = "FakeStrategy") -> void
+EricksonLopez.MultiTenancy.Testing.FakeTenantResolutionStrategy.FakeTenantResolutionStrategy(EricksonLopez.Result.Result<EricksonLopez.MultiTenancy.TenantId> result, string! strategyName = "FakeStrategy") -> void
+EricksonLopez.MultiTenancy.Testing.FakeTenantResolutionStrategy.InvocationCount.get -> int
+EricksonLopez.MultiTenancy.Testing.FakeTenantResolutionStrategy.ResolveTenantIdAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<EricksonLopez.Result.Result<EricksonLopez.MultiTenancy.TenantId>>
+EricksonLopez.MultiTenancy.Testing.FakeTenantResolutionStrategy.SetResult(EricksonLopez.Result.Result<EricksonLopez.MultiTenancy.TenantId> result) -> void
+EricksonLopez.MultiTenancy.Testing.FakeTenantResolutionStrategy.Source.get -> EricksonLopez.MultiTenancy.TenantResolutionSource
+EricksonLopez.MultiTenancy.Testing.FakeTenantResolutionStrategy.Source.set -> void
+EricksonLopez.MultiTenancy.Testing.FakeTenantResolutionStrategy.StrategyName.get -> string!
+EricksonLopez.MultiTenancy.Testing.FakeTenantStore
+EricksonLopez.MultiTenancy.Testing.FakeTenantStore.FakeTenantStore() -> void
+EricksonLopez.MultiTenancy.Testing.FakeTenantStore.FakeTenantStore(System.Collections.Generic.IEnumerable<EricksonLopez.MultiTenancy.ITenantInfo!>! tenants) -> void
+EricksonLopez.MultiTenancy.Testing.FakeTenantStore.GetAllStreamAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<EricksonLopez.MultiTenancy.ITenantInfo!>!
+EricksonLopez.MultiTenancy.Testing.FakeTenantStore.GetTenantAsync(EricksonLopez.MultiTenancy.TenantId tenantId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<EricksonLopez.Result.Result<EricksonLopez.MultiTenancy.ITenantInfo!>>!
+EricksonLopez.MultiTenancy.Testing.FakeTenantStore.RemoveTenant(EricksonLopez.MultiTenancy.TenantId tenantId) -> bool
+EricksonLopez.MultiTenancy.Testing.FakeTenantStore.WithTenant(EricksonLopez.MultiTenancy.ITenantInfo! tenant) -> EricksonLopez.MultiTenancy.Testing.FakeTenantStore!
+EricksonLopez.MultiTenancy.Testing.FakeTenantStore<TTenant>
+EricksonLopez.MultiTenancy.Testing.FakeTenantStore<TTenant>.FakeTenantStore() -> void
+EricksonLopez.MultiTenancy.Testing.FakeTenantStore<TTenant>.FakeTenantStore(System.Collections.Generic.IEnumerable<TTenant!>! tenants) -> void
+EricksonLopez.MultiTenancy.Testing.FakeTenantStore<TTenant>.GetAllStreamAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<TTenant!>!
+EricksonLopez.MultiTenancy.Testing.FakeTenantStore<TTenant>.GetTenantAsync(EricksonLopez.MultiTenancy.TenantId tenantId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<EricksonLopez.Result.Result<TTenant!>>!
+EricksonLopez.MultiTenancy.Testing.FakeTenantStore<TTenant>.RemoveTenant(EricksonLopez.MultiTenancy.TenantId tenantId) -> bool
+EricksonLopez.MultiTenancy.Testing.FakeTenantStore<TTenant>.WithTenant(TTenant! tenant) -> EricksonLopez.MultiTenancy.Testing.FakeTenantStore<TTenant!>!
+EricksonLopez.MultiTenancy.Testing.MultiPlaneContextBuilder
+EricksonLopez.MultiTenancy.Testing.MultiPlaneContextBuilder.AsBackgroundExecution(bool isBackground = true) -> EricksonLopez.MultiTenancy.Testing.MultiPlaneContextBuilder!
+EricksonLopez.MultiTenancy.Testing.MultiPlaneContextBuilder.AsBootstrapPlane() -> EricksonLopez.MultiTenancy.Testing.MultiPlaneContextBuilder!
+EricksonLopez.MultiTenancy.Testing.MultiPlaneContextBuilder.AsControlPlane(System.Guid? operatorUserId = null) -> EricksonLopez.MultiTenancy.Testing.MultiPlaneContextBuilder!
+EricksonLopez.MultiTenancy.Testing.MultiPlaneContextBuilder.AsHoldingCompanyPlane(EricksonLopez.MultiTenancy.TenantId tenantId, System.Guid companyId, System.Guid? branchId = null, System.Guid? userId = null) -> EricksonLopez.MultiTenancy.Testing.MultiPlaneContextBuilder!
+EricksonLopez.MultiTenancy.Testing.MultiPlaneContextBuilder.AsM2MPlane(EricksonLopez.MultiTenancy.TenantId tenantId, System.Guid servicePrincipalId, System.Guid? companyId = null) -> EricksonLopez.MultiTenancy.Testing.MultiPlaneContextBuilder!
+EricksonLopez.MultiTenancy.Testing.MultiPlaneContextBuilder.AsTenantPlane(EricksonLopez.MultiTenancy.TenantId tenantId, System.Guid? userId = null) -> EricksonLopez.MultiTenancy.Testing.MultiPlaneContextBuilder!
+EricksonLopez.MultiTenancy.Testing.MultiPlaneContextBuilder.AsUnauthenticated() -> EricksonLopez.MultiTenancy.Testing.MultiPlaneContextBuilder!
+EricksonLopez.MultiTenancy.Testing.MultiPlaneContextBuilder.Build() -> EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext!
+EricksonLopez.MultiTenancy.Testing.MultiPlaneContextBuilder.MultiPlaneContextBuilder() -> void
+EricksonLopez.MultiTenancy.Testing.MultiPlaneContextBuilder.WithBranchId(System.Guid? branchId) -> EricksonLopez.MultiTenancy.Testing.MultiPlaneContextBuilder!
+EricksonLopez.MultiTenancy.Testing.MultiPlaneContextBuilder.WithCompanyId(System.Guid? companyId) -> EricksonLopez.MultiTenancy.Testing.MultiPlaneContextBuilder!
+EricksonLopez.MultiTenancy.Testing.MultiPlaneContextBuilder.WithCorrelationId(string? correlationId) -> EricksonLopez.MultiTenancy.Testing.MultiPlaneContextBuilder!
+EricksonLopez.MultiTenancy.Testing.MultiPlanePostgresContainerFixture
+EricksonLopez.MultiTenancy.Testing.MultiPlanePostgresContainerFixture.AdminConnectionString.get -> string!
+EricksonLopez.MultiTenancy.Testing.MultiPlanePostgresContainerFixture.AppRoleName.get -> string!
+EricksonLopez.MultiTenancy.Testing.MultiPlanePostgresContainerFixture.AppRolePassword.get -> string!
+EricksonLopez.MultiTenancy.Testing.MultiPlanePostgresContainerFixture.DisposeAsync() -> System.Threading.Tasks.ValueTask
+EricksonLopez.MultiTenancy.Testing.MultiPlanePostgresContainerFixture.MultiPlanePostgresContainerFixture(string! adminConnectionString, string! appRoleName = "app_user", string! appRolePassword = "app_user_test_secret_!2026", System.Func<System.Threading.CancellationToken, System.Threading.Tasks.ValueTask>? disposeCallback = null) -> void
+EricksonLopez.MultiTenancy.Testing.MultiPlanePostgresContainerFixture.ProvisionLeastPrivilegeRoleAsync(System.Data.Common.DbConnection! adminConnection, System.Collections.Generic.IReadOnlyList<string!>? schemas = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+EricksonLopez.MultiTenancy.Testing.MultiPlanePostgresContainerFixture.RuntimeConnectionString.get -> string!
+EricksonLopez.MultiTenancy.Testing.TenantContextBuilder
+EricksonLopez.MultiTenancy.Testing.TenantContextBuilder.AsInactive() -> EricksonLopez.MultiTenancy.Testing.TenantContextBuilder!
+EricksonLopez.MultiTenancy.Testing.TenantContextBuilder.BuildContext() -> EricksonLopez.MultiTenancy.Testing.TestTenantContext!
+EricksonLopez.MultiTenancy.Testing.TenantContextBuilder.BuildTenantInfo() -> EricksonLopez.MultiTenancy.ITenantInfo!
+EricksonLopez.MultiTenancy.Testing.TenantContextBuilder.TenantContextBuilder() -> void
+EricksonLopez.MultiTenancy.Testing.TenantContextBuilder.WithActive(bool isActive) -> EricksonLopez.MultiTenancy.Testing.TenantContextBuilder!
+EricksonLopez.MultiTenancy.Testing.TenantContextBuilder.WithConnectionString(string? connectionString) -> EricksonLopez.MultiTenancy.Testing.TenantContextBuilder!
+EricksonLopez.MultiTenancy.Testing.TenantContextBuilder.WithId(EricksonLopez.MultiTenancy.TenantId tenantId) -> EricksonLopez.MultiTenancy.Testing.TenantContextBuilder!
+EricksonLopez.MultiTenancy.Testing.TenantContextBuilder.WithId(System.Guid value) -> EricksonLopez.MultiTenancy.Testing.TenantContextBuilder!
+EricksonLopez.MultiTenancy.Testing.TenantContextBuilder.WithName(string! name) -> EricksonLopez.MultiTenancy.Testing.TenantContextBuilder!
+EricksonLopez.MultiTenancy.Testing.TenantContextBuilder.WithProperty(string! key, string! value) -> EricksonLopez.MultiTenancy.Testing.TenantContextBuilder!
+EricksonLopez.MultiTenancy.Testing.TenantContextBuilder.WithSource(EricksonLopez.MultiTenancy.TenantResolutionSource source) -> EricksonLopez.MultiTenancy.Testing.TenantContextBuilder!
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.BeginScope(EricksonLopez.MultiTenancy.IMultiPlaneContext! context) -> System.IDisposable!
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.BranchId.get -> System.Guid?
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.BranchId.set -> void
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.CompanyId.get -> System.Guid?
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.CompanyId.set -> void
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.CorrelationId.get -> string?
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.CorrelationId.set -> void
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.Current.get -> EricksonLopez.MultiTenancy.IMultiPlaneContext!
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.HasCompanyContext.get -> bool
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.HasOrganizationUnitContext.get -> bool
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.HasTenantContext.get -> bool
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.IsAuthenticated.get -> bool
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.IsAuthenticated.set -> void
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.IsBackgroundExecution.get -> bool
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.IsBackgroundExecution.set -> void
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.OrganizationUnitId.get -> System.Guid?
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.Plane.get -> EricksonLopez.MultiTenancy.ExecutionPlane
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.Plane.set -> void
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.Reset() -> void
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.ServicePrincipalId.get -> System.Guid?
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.ServicePrincipalId.set -> void
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.TenantId.get -> EricksonLopez.MultiTenancy.TenantId
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.TenantId.set -> void
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.TestMultiPlaneContext() -> void
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.UserId.get -> System.Guid?
+EricksonLopez.MultiTenancy.Testing.TestMultiPlaneContext.UserId.set -> void
+EricksonLopez.MultiTenancy.Testing.TestTenantContext
+EricksonLopez.MultiTenancy.Testing.TestTenantContext.IsResolved.get -> bool
+EricksonLopez.MultiTenancy.Testing.TestTenantContext.RequiredTenant.get -> EricksonLopez.MultiTenancy.ITenantInfo!
+EricksonLopez.MultiTenancy.Testing.TestTenantContext.Reset() -> void
+EricksonLopez.MultiTenancy.Testing.TestTenantContext.Source.get -> EricksonLopez.MultiTenancy.TenantResolutionSource
+EricksonLopez.MultiTenancy.Testing.TestTenantContext.Source.set -> void
+EricksonLopez.MultiTenancy.Testing.TestTenantContext.Tenant.get -> EricksonLopez.MultiTenancy.ITenantInfo?
+EricksonLopez.MultiTenancy.Testing.TestTenantContext.Tenant.set -> void
+EricksonLopez.MultiTenancy.Testing.TestTenantContext.TestTenantContext() -> void
+EricksonLopez.MultiTenancy.Testing.TestTenantContext.TestTenantContext(EricksonLopez.MultiTenancy.ITenantInfo? tenant, EricksonLopez.MultiTenancy.TenantResolutionSource source = EricksonLopez.MultiTenancy.TenantResolutionSource.ExplicitScope) -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbCommand.Cancel() -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbCommand.CommandText.get -> string!
+override EricksonLopez.MultiTenancy.Testing.FakeDbCommand.CommandText.set -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbCommand.CommandTimeout.get -> int
+override EricksonLopez.MultiTenancy.Testing.FakeDbCommand.CommandTimeout.set -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbCommand.CommandType.get -> System.Data.CommandType
+override EricksonLopez.MultiTenancy.Testing.FakeDbCommand.CommandType.set -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbCommand.CreateDbParameter() -> System.Data.Common.DbParameter!
+override EricksonLopez.MultiTenancy.Testing.FakeDbCommand.DbConnection.get -> System.Data.Common.DbConnection?
+override EricksonLopez.MultiTenancy.Testing.FakeDbCommand.DbConnection.set -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbCommand.DbParameterCollection.get -> System.Data.Common.DbParameterCollection!
+override EricksonLopez.MultiTenancy.Testing.FakeDbCommand.DbTransaction.get -> System.Data.Common.DbTransaction?
+override EricksonLopez.MultiTenancy.Testing.FakeDbCommand.DbTransaction.set -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbCommand.DesignTimeVisible.get -> bool
+override EricksonLopez.MultiTenancy.Testing.FakeDbCommand.DesignTimeVisible.set -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbCommand.ExecuteDbDataReader(System.Data.CommandBehavior behavior) -> System.Data.Common.DbDataReader!
+override EricksonLopez.MultiTenancy.Testing.FakeDbCommand.ExecuteDbDataReaderAsync(System.Data.CommandBehavior behavior, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<System.Data.Common.DbDataReader!>!
+override EricksonLopez.MultiTenancy.Testing.FakeDbCommand.ExecuteNonQuery() -> int
+override EricksonLopez.MultiTenancy.Testing.FakeDbCommand.ExecuteNonQueryAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<int>!
+override EricksonLopez.MultiTenancy.Testing.FakeDbCommand.ExecuteScalar() -> object?
+override EricksonLopez.MultiTenancy.Testing.FakeDbCommand.ExecuteScalarAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<object?>!
+override EricksonLopez.MultiTenancy.Testing.FakeDbCommand.Prepare() -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbCommand.UpdatedRowSource.get -> System.Data.UpdateRowSource
+override EricksonLopez.MultiTenancy.Testing.FakeDbCommand.UpdatedRowSource.set -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbConnection.BeginDbTransaction(System.Data.IsolationLevel isolationLevel) -> System.Data.Common.DbTransaction!
+override EricksonLopez.MultiTenancy.Testing.FakeDbConnection.BeginDbTransactionAsync(System.Data.IsolationLevel isolationLevel, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<System.Data.Common.DbTransaction!>
+override EricksonLopez.MultiTenancy.Testing.FakeDbConnection.ChangeDatabase(string! databaseName) -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbConnection.Close() -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbConnection.ConnectionString.get -> string!
+override EricksonLopez.MultiTenancy.Testing.FakeDbConnection.ConnectionString.set -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbConnection.CreateDbCommand() -> System.Data.Common.DbCommand!
+override EricksonLopez.MultiTenancy.Testing.FakeDbConnection.DataSource.get -> string!
+override EricksonLopez.MultiTenancy.Testing.FakeDbConnection.Database.get -> string!
+override EricksonLopez.MultiTenancy.Testing.FakeDbConnection.Dispose(bool disposing) -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbConnection.Open() -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbConnection.OpenAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+override EricksonLopez.MultiTenancy.Testing.FakeDbConnection.ServerVersion.get -> string!
+override EricksonLopez.MultiTenancy.Testing.FakeDbConnection.State.get -> System.Data.ConnectionState
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.Close() -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.Depth.get -> int
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.FieldCount.get -> int
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.GetBoolean(int ordinal) -> bool
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.GetByte(int ordinal) -> byte
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.GetBytes(int ordinal, long dataOffset, byte[]? buffer, int bufferOffset, int length) -> long
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.GetChar(int ordinal) -> char
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.GetChars(int ordinal, long dataOffset, char[]? buffer, int bufferOffset, int length) -> long
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.GetDataTypeName(int ordinal) -> string!
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.GetDateTime(int ordinal) -> System.DateTime
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.GetDecimal(int ordinal) -> decimal
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.GetDouble(int ordinal) -> double
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.GetEnumerator() -> System.Collections.IEnumerator!
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.GetFieldType(int ordinal) -> System.Type!
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.GetFloat(int ordinal) -> float
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.GetGuid(int ordinal) -> System.Guid
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.GetInt16(int ordinal) -> short
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.GetInt32(int ordinal) -> int
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.GetInt64(int ordinal) -> long
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.GetName(int ordinal) -> string!
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.GetOrdinal(string! name) -> int
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.GetString(int ordinal) -> string!
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.GetValue(int ordinal) -> object!
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.GetValues(object![]! values) -> int
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.HasRows.get -> bool
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.IsClosed.get -> bool
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.IsDBNull(int ordinal) -> bool
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.NextResult() -> bool
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.NextResultAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.Read() -> bool
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.ReadAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.RecordsAffected.get -> int
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.this[int ordinal].get -> object!
+override EricksonLopez.MultiTenancy.Testing.FakeDbDataReader.this[string! name].get -> object!
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameter.DbType.get -> System.Data.DbType
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameter.DbType.set -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameter.Direction.get -> System.Data.ParameterDirection
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameter.Direction.set -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameter.IsNullable.get -> bool
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameter.IsNullable.set -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameter.ParameterName.get -> string!
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameter.ParameterName.set -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameter.ResetDbType() -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameter.Size.get -> int
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameter.Size.set -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameter.SourceColumn.get -> string!
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameter.SourceColumn.set -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameter.SourceColumnNullMapping.get -> bool
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameter.SourceColumnNullMapping.set -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameter.Value.get -> object?
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameter.Value.set -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameterCollection.Add(object! value) -> int
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameterCollection.AddRange(System.Array! values) -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameterCollection.Clear() -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameterCollection.Contains(object! value) -> bool
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameterCollection.Contains(string! value) -> bool
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameterCollection.CopyTo(System.Array! array, int index) -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameterCollection.Count.get -> int
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameterCollection.GetEnumerator() -> System.Collections.IEnumerator!
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameterCollection.GetParameter(int index) -> System.Data.Common.DbParameter!
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameterCollection.GetParameter(string! parameterName) -> System.Data.Common.DbParameter!
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameterCollection.IndexOf(object! value) -> int
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameterCollection.IndexOf(string! parameterName) -> int
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameterCollection.Insert(int index, object! value) -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameterCollection.Remove(object! value) -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameterCollection.RemoveAt(int index) -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameterCollection.RemoveAt(string! parameterName) -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameterCollection.SetParameter(int index, System.Data.Common.DbParameter! value) -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameterCollection.SetParameter(string! parameterName, System.Data.Common.DbParameter! value) -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbParameterCollection.SyncRoot.get -> object!
+override EricksonLopez.MultiTenancy.Testing.FakeDbTransaction.Commit() -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbTransaction.CommitAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+override EricksonLopez.MultiTenancy.Testing.FakeDbTransaction.DbConnection.get -> System.Data.Common.DbConnection!
+override EricksonLopez.MultiTenancy.Testing.FakeDbTransaction.Dispose(bool disposing) -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbTransaction.DisposeAsync() -> System.Threading.Tasks.ValueTask
+override EricksonLopez.MultiTenancy.Testing.FakeDbTransaction.IsolationLevel.get -> System.Data.IsolationLevel
+override EricksonLopez.MultiTenancy.Testing.FakeDbTransaction.Rollback() -> void
+override EricksonLopez.MultiTenancy.Testing.FakeDbTransaction.RollbackAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static EricksonLopez.MultiTenancy.Testing.MultiPlanePostgresContainerFixture.BuildLeastPrivilegeRoleBootstrapSql(string! appRoleName = "app_user", string! appRolePassword = "app_user_test_secret_!2026", System.Collections.Generic.IReadOnlyList<string!>? schemas = null) -> string!
+static EricksonLopez.MultiTenancy.Testing.MultiPlanePostgresContainerFixture.BuildRuntimeConnectionString(string! baseConnectionString, string! appRoleName = "app_user", string! appRolePassword = "app_user_test_secret_!2026") -> string!
+static EricksonLopez.MultiTenancy.Testing.TestTenantContext.Create(string! tenantName = "Test Tenant") -> EricksonLopez.MultiTenancy.Testing.TestTenantContext!

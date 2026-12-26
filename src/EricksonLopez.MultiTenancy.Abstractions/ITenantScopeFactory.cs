@@ -18,7 +18,7 @@ public interface ITenantScopeFactory
     /// <param name="tenant">The tenant metadata to bind to the new scope.</param>
     /// <param name="source">The resolution source identifying how the tenant was determined.</param>
     /// <returns>An isolated <see cref="ITenantScope"/> instance bound to the specified tenant.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="tenant"/> is <see langword="null"/></exception>
-    /// <exception cref="ArgumentException"><paramref name="tenant"/> has an empty identifier (<see cref="TenantId.Empty"/>)</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="tenant"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="tenant"/> has an empty identifier (<see cref="TenantId.Empty"/>).</exception>
     ITenantScope CreateScope(ITenantInfo tenant, TenantResolutionSource source = TenantResolutionSource.ExplicitScope);
 }

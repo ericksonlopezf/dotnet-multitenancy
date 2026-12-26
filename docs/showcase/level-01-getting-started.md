@@ -1,57 +1,62 @@
-# Level 01: Getting Started & Service Registration
+# Showcase Level 01: Quick Start & Service Registration
 
-Learn how to install and configure `EricksonLopez.MultiTenancy` in your .NET ASP.NET Core project.
+> **Showcase Source:** [`samples/EricksonLopez.MultiTenancy.Showcase/Levels/Level01_QuickStart/QuickStartDemo.cs`](../../samples/EricksonLopez.MultiTenancy.Showcase/Levels/Level01_QuickStart/QuickStartDemo.cs)  
+> **Packages Covered:** `EricksonLopez.MultiTenancy`, `EricksonLopez.MultiTenancy.AspNetCore`
 
-## Installation
+---
 
-```bash
-dotnet add package EricksonLopez.MultiTenancy
-dotnet add package EricksonLopez.MultiTenancy.AspNetCore
-```
+## 1. Overview
 
-## Basic Configuration (`Program.cs`)
+Level 01 configures minimal multi-tenancy with `AddMultiTenancy()`, `AddAspNetCoreMultiTenancy()`, `AddInMemoryTenantStore<TenantInfo>()`, and endpoint binding of `ITenantContext`. Notice `SeedTenants.CreateAcme()` uses static factory methods rather than `static` properties to satisfy Roslyn rule `ELMT001`.
+
+---
+
+## 2. Compiled Showcase Walkthrough (`QuickStartDemo.cs`)
 
 ```csharp
 using EricksonLopez.MultiTenancy;
+using EricksonLopez.MultiTenancy.Showcase.Infrastructure;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
-var builder = WebApplication.CreateBuilder(args);
-
-// Register MultiTenancy core services and stores
-builder.Services.AddMultiTenancy()
-    .WithInMemoryStore(tenants =>
-    {
-        tenants.Add(new TenantInfo
-        {
-            Id = TenantId.Create(Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")),
-            Name = "Acme Corp",
-            Properties = new Dictionary<string, string>
-            {
-                ["Region"] = "US-East",
-                ["Plan"] = "Enterprise"
-            }
-        });
-    })
-    .WithHeaderStrategy("X-Tenant-Id");
-
-var app = builder.Build();
-
-// Enable MultiTenancy Middleware in the HTTP Pipeline
-app.UseMultiTenancy();
-
-app.MapGet("/api/tenant-info", (ITenantContext context) =>
+public static void ConfigureServices(IServiceCollection services)
 {
-    if (!context.IsResolved)
-    {
-        return Results.BadRequest(new { error = "Unresolved tenant" });
-    }
+    services.AddMultiTenancy();
+    services.AddAspNetCoreMultiTenancy();
 
-    return Results.Ok(new
+    services.AddInMemoryTenantStore<TenantInfo>(store =>
     {
-        TenantId = context.RequiredTenant.Id.ToString(),
-        TenantName = context.RequiredTenant.Name,
-        Properties = context.RequiredTenant.Properties
+        store.AddOrUpdate(SeedTenants.CreateAcme());
+        store.AddOrUpdate(SeedTenants.CreateGlobex());
     });
-});
+}
 
-app.Run();
+public static void ConfigureApp(WebApplication app)
+{
+    app.MapGet("/api/quickstart/current-tenant", (ITenantContext tenantContext) =>
+    {
+        if (!tenantContext.IsResolved)
+        {
+            return Results.Ok(new { Status = "Unresolved" });
+        }
+
+        var tenant = tenantContext.RequiredTenant;
+        return Results.Ok(new
+        {
+            Status = "Resolved",
+            TenantId = tenant.Id.ToString(),
+            TenantName = tenant.Name,
+            ResolutionSource = tenantContext.Source.ToString(),
+            IsActive = tenant.IsActive
+        });
+    });
+}
 ```
+
+---
+
+## 3. Navigation
+
+- **Previous Level:** [Level 00 — Conceptual Foundations](level-00-introduction.md)
+- **Next Level:** [Level 02 — Full Configuration & Strategies](level-02-resolution-strategies.md)

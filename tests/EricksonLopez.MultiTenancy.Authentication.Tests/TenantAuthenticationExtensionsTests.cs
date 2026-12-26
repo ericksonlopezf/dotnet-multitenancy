@@ -1,15 +1,15 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
 using System.Linq;
+using AwesomeAssertions;
 using EricksonLopez.MultiTenancy.AspNetCore.Options;
 using EricksonLopez.MultiTenancy.Authentication;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Xunit;
-using AwesomeAssertions;
 using NSubstitute;
+using Xunit;
 
 namespace EricksonLopez.MultiTenancy.Authentication.UnitTests;
 
@@ -152,5 +152,47 @@ public class TenantAuthenticationExtensionsTests
         configure.Configure(authOptions);
 
         authOptions.DefaultScheme.Should().BeNull();
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task TenantAuthenticationSchemeProvider_ForbidSignOutAndSelectorBranches_ResolvePerTenantAndFallback()
+    {
+        var tenantId = TenantId.NewId();
+        var tenant = new TenantInfo(tenantId, "acme");
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddAuthentication()
+            .AddCookie("SchemeA")
+            .AddCookie("SchemeB");
+        services.AddPerTenantAuthentication<TenantInfo>(opts =>
+        {
+            opts.DefaultSchemeSelector = t => t.Name == "selector-hit" ? "SchemeB" : null;
+        });
+        services.AddPerTenantOptions<AuthenticationOptions, TenantInfo>((opts, _) =>
+        {
+            opts.DefaultScheme = "SchemeA";
+        });
+
+        using var sp = services.BuildServiceProvider();
+        var provider = sp.GetRequiredService<IAuthenticationSchemeProvider>();
+
+        // 1. No HttpContext and no AmbientTenantContextHolder -> falls back to inner provider
+        (await provider.GetDefaultForbidSchemeAsync()).Should().BeNull();
+        (await provider.GetDefaultSignOutSchemeAsync()).Should().BeNull();
+
+        // 2. Active tenant via AmbientTenantContextHolder (HttpContext == null) -> DefaultScheme fallback on Forbid & SignOut
+        using (AmbientTenantContextHolder.SetCurrentScoped(new TenantContext<TenantInfo>(tenant, TenantResolutionSource.ExplicitScope)))
+        {
+            (await provider.GetDefaultForbidSchemeAsync())!.Name.Should().Be("SchemeA");
+            (await provider.GetDefaultSignOutSchemeAsync())!.Name.Should().Be("SchemeA");
+        }
+
+        // 3. DefaultSchemeSelector returning non-empty scheme name
+        var selectorTenant = new TenantInfo(TenantId.NewId(), "selector-hit");
+        using (AmbientTenantContextHolder.SetCurrentScoped(new TenantContext<TenantInfo>(selectorTenant, TenantResolutionSource.ExplicitScope)))
+        {
+            (await provider.GetDefaultAuthenticateSchemeAsync())!.Name.Should().Be("SchemeB");
+        }
     }
 }

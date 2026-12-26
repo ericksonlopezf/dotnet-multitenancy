@@ -59,12 +59,6 @@ builder.Services.AddScoped<TenantCookieAuthenticationEvents<TenantInfo>>();
 `TenantOptionsCache<TOptions, TTenant>` provides isolated, cached configurations per tenant without allocating new option instances per request.
 
 ```csharp
-public class TenantThemeOptions
-{
-    public string PrimaryColor { get; set; } = "#007ACC";
-    public bool EnableBetaFeatures { get; set; }
-}
-
 // In Program.cs:
 builder.Services.AddPerTenantOptions<TenantThemeOptions, TenantInfo>((options, tenant) =>
 {
@@ -74,4 +68,10 @@ builder.Services.AddPerTenantOptions<TenantThemeOptions, TenantInfo>((options, t
         options.EnableBetaFeatures = true;
     }
 });
+
+public class TenantThemeOptions
+{
+    public string PrimaryColor { get; set; } = "#007ACC";
+    public bool EnableBetaFeatures { get; set; }
+}
 ```

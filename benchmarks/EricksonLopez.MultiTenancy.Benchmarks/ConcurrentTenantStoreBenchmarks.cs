@@ -8,10 +8,6 @@ using EricksonLopez.Result;
 
 namespace EricksonLopez.MultiTenancy.Benchmarks;
 
-/// <summary>
-/// Benchmarks evaluating concurrent tenant store throughput and contention characteristics
-/// under multi-threaded parallel workloads simulating high-throughput cloud environments.
-/// </summary>
 [MemoryDiagnoser]
 [ShortRunJob]
 public class ConcurrentTenantStoreBenchmarks
@@ -54,7 +50,10 @@ public class ConcurrentTenantStoreBenchmarks
         _store = new InMemoryTenantStore(tenants);
     }
 
-    [Benchmark(Baseline = true)]
+    /// <summary>
+    /// Executes parallel lookup across ten thousand iterations by tenant identifier.
+    /// </summary>
+    [Benchmark(Baseline = true, OperationsPerInvoke = _concurrencyIterations)]
     public void Parallel_GetTenantById_10K()
     {
         Parallel.For(0, _concurrencyIterations, i =>
@@ -69,7 +68,10 @@ public class ConcurrentTenantStoreBenchmarks
         });
     }
 
-    [Benchmark]
+    /// <summary>
+    /// Executes parallel lookup across ten thousand iterations by domain name identifier.
+    /// </summary>
+    [Benchmark(OperationsPerInvoke = _concurrencyIterations)]
     public void Parallel_GetTenantByIdentifier_10K()
     {
         Parallel.For(0, _concurrencyIterations, i =>
@@ -84,7 +86,7 @@ public class ConcurrentTenantStoreBenchmarks
         });
     }
 
-    [Benchmark]
+    [Benchmark(OperationsPerInvoke = 100)]
     public async Task<int> Concurrent_WhenAll_BatchedLookup()
     {
         var tasks = new Task<Result<TenantInfo>>[100];

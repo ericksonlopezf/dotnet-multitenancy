@@ -53,14 +53,21 @@ public class ConfigurationMultiTenancyBuilderExtensionsTests
         tenantStore.Should().NotBeNull();
         tenantStore.Should().BeOfType<ConfigurationTenantStore<TenantInfo>>();
 
+        var untypedStore = serviceProvider.GetService<ITenantStore>();
+        untypedStore.Should().BeSameAs(tenantStore);
+
         var lookupStore = serviceProvider.GetService<ITenantLookupStore<TenantInfo>>();
-        lookupStore.Should().NotBeNull();
-        lookupStore.Should().BeOfType<ConfigurationTenantStore<TenantInfo>>();
+        lookupStore.Should().BeSameAs(tenantStore);
+
+        var untypedLookup = serviceProvider.GetService<ITenantLookupStore>();
+        untypedLookup.Should().BeSameAs(tenantStore);
 
         // Verify the store can resolve the configured tenant
         var result = await tenantStore!.GetTenantAsync(AlphaTenantId);
         result.IsSuccess.Should().BeTrue();
         result.Value.Id.Should().Be(AlphaTenantId);
         result.Value.Name.Should().Be("Alpha");
+
+        await serviceProvider.DisposeAsync();
     }
 }

@@ -4,28 +4,43 @@
 Accepted
 
 ## Date
-2026-09-04
+2026-09-04 (Synchronized for `v3.0.0`)
 
 ## Context
-In distributed multi-tenant microservices, tracing, logging, and metrics must be partitioned by tenant identity to allow site reliability engineers (SREs) and security teams to monitor tenant-specific SLA compliance, latency distributions, and isolate noisy neighbors.
-
-However, naive observability implementations introduce:
-1. **PII and Sensitive Data Leakage**: Inadvertently logging secret connection strings, credentials, or PII.
-2. **High Memory Overhead & String Allocations**: Allocating new activity tags and baggage strings on every span.
-3. **Trace Discontinuity**: Failing to propagate tenant context across asynchronous message queues or gRPC boundaries.
+In distributed multi-tenant systems, traces and metrics must correlate tenant activity so operators can diagnose per-tenant latency, resolution failures, and noisy-neighbor behavior without introducing:
+1. **Sensitive Data & Secret Leakage:** Leaking connection strings, credentials, or arbitrary tenant property dictionaries into telemetry backends.
+2. **Metric Cardinality Explosion:** Emitting unbounded `tenant.id` or `tenant.name` labels onto Prometheus / OpenTelemetry metric time series.
+3. **Outbound Third-Party Baggage Exfiltration (`THR-16`):** Automatically injecting W3C `baggage: tenant.id=...` onto `Activity.Current`, which .NET's `SocketsHttpHandler` / `DiagnosticsHandler` forwards on *all* outbound `HttpClient` requests — including external third-party SaaS webhooks and APIs.
 
 ## Decision
-In `EricksonLopez.MultiTenancy.OpenTelemetry`, we establish:
-1. **Standardized Semantic Attributes**: Using `tenant.id`, `tenant.name`, and `tenant.tier` adhering strictly to OpenTelemetry Semantic Conventions.
-2. **Deterministic Baggage Propagation**: Injecting `tenant.id` into `Baggage.SetBaggage()` to ensure W3C trace context automatically crosses HTTP and messaging boundaries.
-3. **Metrics Tagging**: Recording metrics (e.g., `multitenancy.resolutions`, `multitenancy.store.lookups`) enriched with low-cardinality tags (`tenant.status`, `resolution.strategy`). High-cardinality unbounded strings in metrics are prohibited to prevent metric explosion.
-4. **Safety Filter**: Prohibiting tenant custom properties or connection details from entering OpenTelemetry trace baggage or span attributes.
+In `EricksonLopez.MultiTenancy.OpenTelemetry` (`ActivitySource` and `Meter` named `"EricksonLopez.MultiTenancy"`), we enforce the following telemetry contracts:
+
+1. **Standardized Span Attributes (`TenantActivitySource.Tags` / `TenantActivityTags`):**
+   - `EnrichWithTenant(this Activity?, ITenantContext?)` and `ITenantTraceEnricher.Enrich(ITenantContext)` tag active `Activity` spans with bounded attributes:
+     - `tenant.id` (`TenantId.ToString()`)
+     - `tenant.name` (`ITenantInfo.Name` — *Note `THR-15`: in B2C systems where tenant names contain personal names/emails, use pseudonymous slugs for `ITenantInfo.Name`*)
+     - `tenant.source` (`TenantResolutionSource` name)
+     - `tenant.is_active` (`bool`)
+   - `RecordTenantResolutionFailure(this Activity?, Error, string? strategyName)` records an `ActivityEvent` named `"tenant.resolution_failed"` with `"error.type"`, `"error.message"`, and optional `"tenant.resolution_strategy"`.
+   - `ITenantInfo.ConnectionString` and `ITenantInfo.Properties` are **never** written to spans or baggage.
+
+2. **Strictly Opt-In W3C Baggage (`SetTenantBaggage`):**
+   - `EnrichWithTenant` does **not** mutate W3C Baggage automatically.
+   - Propagating `"tenant.id"` via W3C Baggage requires an explicit opt-in call to `activity.SetTenantBaggage(tenantId)`.
+   - **Security Boundary (`THR-16` & `INV-13`):** Call `SetTenantBaggage` only when all downstream `HttpClient` calls remain within trusted internal microservice boundaries (or strip `baggage` headers on outbound third-party `HttpClient` pipelines). Furthermore, incoming W3C `baggage` headers are **never** trusted or read as a tenant resolution strategy.
+
+3. **Low-Cardinality Metrics (`TenantMetrics`):**
+   - Exposes four instruments on `Meter("EricksonLopez.MultiTenancy")`:
+     - `tenant.resolution.total` (`Counter<long>`)
+     - `tenant.resolution.failures` (`Counter<long>`)
+     - `tenant.resolution.conflicts` (`Counter<long>`)
+     - `tenant.resolution.duration` (`Histogram<double>`, unit `ms`)
+   - Metric helper methods (`RecordResolutionSuccess`, `RecordResolutionFailure`, `RecordResolutionConflict`) attach strictly bounded, low-cardinality tags (`tenant.strategy`, `tenant.source`, `status`, `error.code`, `tenant.strategy.first`, `tenant.strategy.second`) and **never** attach `tenant.id` or `tenant.name`.
 
 ## Consequences
 ### Positive
-- Unified telemetry across distributed traces, logs, and Prometheus/OTel metric collectors.
-- Zero PII leakage in observability streams.
-- Seamless correlation between tenant resolution, database query execution, and downstream HTTP calls.
+- Safe distributed tracing correlation without metric cardinality explosion.
+- Zero accidental exfiltration of `ConnectionString`, `Properties`, or unapproved outbound W3C `Baggage`.
 
 ### Negative
-- Developers must explicitly whitelist any additional custom tenant properties intended for trace tags.
+- Applications must explicitly invoke `ITenantTraceEnricher.Enrich` / `EnrichWithTenant`, `TenantMetrics.RecordResolution*`, and (where desired internally) `SetTenantBaggage`.

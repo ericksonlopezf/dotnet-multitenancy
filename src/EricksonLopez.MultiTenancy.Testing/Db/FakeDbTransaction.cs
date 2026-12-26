@@ -67,9 +67,18 @@ public class FakeDbTransaction : DbTransaction
     }
 
     /// <inheritdoc />
-    public override ValueTask DisposeAsync()
+    protected override void Dispose(bool disposing)
     {
         IsDisposed = true;
+        base.Dispose(disposing);
+    }
+
+    /// <summary>
+    /// Asynchronously releases the resources used by this fake database transaction.
+    /// </summary>
+    /// <returns>A <see cref="ValueTask"/> representing the asynchronous dispose operation.</returns>
+    public override ValueTask DisposeAsync()
+    {
         GC.SuppressFinalize(this);
         return base.DisposeAsync();
     }

@@ -19,7 +19,7 @@ public static class TenantActivitySource
     /// <summary>
     /// Gets the <see cref="ActivitySource"/> instance used to create multi-tenancy tracing spans.
     /// </summary>
-    public static readonly ActivitySource Source = new(ActivitySourceName, "2.0.0");
+    public static readonly ActivitySource Source = new(ActivitySourceName, "3.1.0");
 
     /// <summary>
     /// Defines semantic attribute names following OpenTelemetry conventions.

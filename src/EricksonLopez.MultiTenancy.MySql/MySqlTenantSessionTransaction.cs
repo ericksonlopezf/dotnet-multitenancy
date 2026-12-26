@@ -1,14 +1,17 @@
 // Copyright © Erickson Lopez. MIT License.
+#nullable enable
 using System;
 using System.Data;
 using System.Data.Common;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
+using MySqlConnector;
 
 namespace EricksonLopez.MultiTenancy.MySql;
 
 /// <summary>
-/// Represents a <see cref="DbTransaction"/> decorator that automatically resets MySQL tenant session variables upon transaction disposal,
+/// Represents a <see cref="DbTransaction"/> decorator that automatically resets MySQL tenant session variables upon transaction completion or disposal,
 /// ensuring that pooled connections returned to ADO.NET do not retain tenant context.
 /// </summary>
 internal sealed class MySqlTenantSessionTransaction : DbTransaction
@@ -17,6 +20,7 @@ internal sealed class MySqlTenantSessionTransaction : DbTransaction
     private readonly DbConnection _connection;
     private readonly Func<DbConnection, Task> _resetAction;
     private readonly Action<DbConnection>? _syncResetAction;
+    private bool _contextReset;
     private bool _disposed;
 
     public MySqlTenantSessionTransaction(
@@ -41,17 +45,33 @@ internal sealed class MySqlTenantSessionTransaction : DbTransaction
 
     public override IsolationLevel IsolationLevel => _innerTransaction.IsolationLevel;
 
+    internal DbTransaction InnerTransaction => _innerTransaction;
+
     protected override DbConnection? DbConnection => _innerTransaction.Connection;
 
-    public override void Commit() => _innerTransaction.Commit();
+    public override void Commit()
+    {
+        _innerTransaction.Commit();
+        ResetContextSync();
+    }
 
-    public override Task CommitAsync(CancellationToken cancellationToken = default) =>
-        _innerTransaction.CommitAsync(cancellationToken);
+    public override async Task CommitAsync(CancellationToken cancellationToken = default)
+    {
+        await _innerTransaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await ResetContextAsync().ConfigureAwait(false);
+    }
 
-    public override void Rollback() => _innerTransaction.Rollback();
+    public override void Rollback()
+    {
+        _innerTransaction.Rollback();
+        ResetContextSync();
+    }
 
-    public override Task RollbackAsync(CancellationToken cancellationToken = default) =>
-        _innerTransaction.RollbackAsync(cancellationToken);
+    public override async Task RollbackAsync(CancellationToken cancellationToken = default)
+    {
+        await _innerTransaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+        await ResetContextAsync().ConfigureAwait(false);
+    }
 
     protected override void Dispose(bool disposing)
     {
@@ -62,30 +82,11 @@ internal sealed class MySqlTenantSessionTransaction : DbTransaction
             {
                 try
                 {
-                    if (_connection.State == ConnectionState.Open)
-                    {
-                        if (_syncResetAction != null)
-                        {
-                            _syncResetAction(_connection);
-                        }
-                        else
-                        {
-                            // Avoid sync-over-async deadlock when called from a single-threaded SynchronizationContext
-                            // Stryker disable once boolean, statement : ConfigureAwait optimization
-                            Task.Run(async () => await _resetAction(_connection).ConfigureAwait(false)).GetAwaiter().GetResult();
-                        }
-                    }
-                }
-                catch
-                {
-                    // CRITICAL SECURITY MITIGATION:
-                    // If session reset fails, sever and close the physical connection immediately
-                    // so ADO.NET discards the socket rather than returning a tainted connection to the pool.
-                    SeverConnection();
+                    _innerTransaction.Dispose();
                 }
                 finally
                 {
-                    _innerTransaction.Dispose();
+                    ResetContextSync();
                 }
             }
         }
@@ -101,21 +102,12 @@ internal sealed class MySqlTenantSessionTransaction : DbTransaction
             _disposed = true;
             try
             {
-                if (_connection.State == ConnectionState.Open)
-                {
-                    // Stryker disable once boolean : ConfigureAwait optimization
-                    await _resetAction(_connection).ConfigureAwait(false);
-                }
-            }
-            catch
-            {
-                // CRITICAL SECURITY MITIGATION:
-                SeverConnection();
+                // Stryker disable once boolean : ConfigureAwait optimization
+                await _innerTransaction.DisposeAsync().ConfigureAwait(false);
             }
             finally
             {
-                // Stryker disable once boolean : ConfigureAwait optimization
-                await _innerTransaction.DisposeAsync().ConfigureAwait(false);
+                await ResetContextAsync().ConfigureAwait(false);
             }
         }
 
@@ -123,8 +115,65 @@ internal sealed class MySqlTenantSessionTransaction : DbTransaction
         await base.DisposeAsync().ConfigureAwait(false);
     }
 
+    private void ResetContextSync()
+    {
+        if (_contextReset)
+        {
+            return;
+        }
+
+        _contextReset = true;
+
+        try
+        {
+            if (_connection.State == ConnectionState.Open)
+            {
+                if (_syncResetAction != null)
+                {
+                    _syncResetAction(_connection);
+                }
+                else
+                {
+                    using (new NoSynchronizationContextScope())
+                    {
+                        _resetAction(_connection).GetAwaiter().GetResult();
+                    }
+                }
+            }
+        }
+        catch
+        {
+            SeverConnection();
+        }
+    }
+
+    private async Task ResetContextAsync()
+    {
+        if (_contextReset)
+        {
+            return;
+        }
+
+        _contextReset = true;
+
+        try
+        {
+            if (_connection.State == ConnectionState.Open)
+            {
+                // Stryker disable once boolean : ConfigureAwait optimization
+                await _resetAction(_connection).ConfigureAwait(false);
+            }
+        }
+        catch
+        {
+            SeverConnection();
+        }
+    }
+
     private void SeverConnection()
     {
+        EvictDriverPoolIfApplicable(_connection);
+
         try
         {
             _connection.Close();
@@ -134,6 +183,37 @@ internal sealed class MySqlTenantSessionTransaction : DbTransaction
         catch
         {
             // Socket already faulted or closed
+        }
+    }
+
+    internal static void EvictDriverPoolIfApplicable(DbConnection connection)
+    {
+        try
+        {
+            if (connection is MySqlConnection mySqlConnection)
+            {
+                MySqlConnection.ClearPool(mySqlConnection);
+            }
+        }
+        catch
+        {
+            // Ignore pool eviction exceptions on uninitialized or disposed connections
+        }
+    }
+
+    private readonly struct NoSynchronizationContextScope : IDisposable
+    {
+        private readonly SynchronizationContext? _previous;
+
+        public NoSynchronizationContextScope()
+        {
+            _previous = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(null);
+        }
+
+        public void Dispose()
+        {
+            SynchronizationContext.SetSynchronizationContext(_previous);
         }
     }
 }

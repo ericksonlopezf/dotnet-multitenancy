@@ -1,46 +1,54 @@
-# Background Processing & Job Scoping — EricksonLopez.MultiTenancy
+# Background Processing & Multi-Company Job Scoping — EricksonLopez.MultiTenancy
 
-> **Status:** Active  
-> **Target Frameworks:** `net8.0`, `net9.0`
-
----
-
-## 1. The Challenge of Non-HTTP Contexts
-
-In modern SaaS applications, significant workloads execute outside the lifecycle of an HTTP request:
-- Background workers and hosted services (`IHostedService`, `BackgroundService`).
-- Message queue consumers (RabbitMQ, Azure Service Bus, Kafka).
-- Scheduled cron tasks (Hangfire, Quartz.NET).
-
-Because there is no HTTP header or incoming JWT to inspect, relying on HTTP-bound resolution middleware is impossible. Furthermore, sharing a single ambient `AsyncLocal` context across multiple tenants during batch processing causes **cross-tenant data contamination**.
+> **Status:** Active (`v3.0.0`)  
+> **Target Frameworks:** `net10.0`
 
 ---
 
-## 2. The `ITenantScopeFactory` Solution
+## 1. The Challenge of Non-HTTP Workloads
 
-`EricksonLopez.MultiTenancy` provides the `ITenantScopeFactory` pattern to create explicit, strongly-isolated Dependency Injection (DI) scopes for background operations.
+Significant enterprise SaaS workloads run outside an HTTP `HttpContext`:
+- Long-lived hosted workers (`IHostedService`, `BackgroundService`).
+- Message broker consumers (RabbitMQ, Azure Service Bus, Amazon SQS, Kafka).
+- Scheduled batch jobs and 1:N holding company reconciliations (Hangfire, Quartz.NET, cron timers).
+
+Because no incoming HTTP pipeline runs `TenantResolutionMiddleware`, background jobs must construct explicit, isolated Dependency Injection (`IServiceScope`) and ambient execution scopes per unit of work — never sharing a single scope across multiple tenants or companies.
+
+---
+
+## 2. Architecture: `ITenantScopeFactory` & `IMultiTenantJobExecutor`
+
+`EricksonLopez.MultiTenancy` provides two complementary primitives for background execution:
+
+1. **`ITenantScopeFactory` (`DefaultTenantScopeFactory`):** Creates a dedicated `ITenantScope` (`IAsyncDisposable` + `IDisposable`) for a resolved `ITenantInfo`, pre-populating both `ScopedTenantContextAccessor` (`ITenantContext`) and lexical `AmbientTenantContextHolder.Current`.
+2. **`IMultiTenantJobExecutor` (`MultiTenantJobExecutor`):** Discovers active `(TenantId, CompanyId)` pairs (`TenantCompanyScope`) in `ExecutionPlane.Control` via `ITenantCompanyDiscoveryService`, then executes each company iteration inside its own `AsyncServiceScope` and `ExecutionPlane.Tenant` (`IsBackgroundExecution = true`) scope with per-company fault isolation.
 
 ```mermaid
 flowchart TD
-    Job["Background Consumer / Job"] -->|"1. Resolve Target Tenant"| Store["ITenantStore"]
-    Store -->|"2. Return ITenantInfo"| Job
-    Job -->|"3. CreateScope(tenantInfo)"| Factory["ITenantScopeFactory"]
-    Factory -->|"4. Spawn Dedicated DI Scope"| Scope["ITenantScope\n(Scoped ITenantContext Pre-Populated)"]
-    Scope -->|"5. Resolve Services & Execute"| Service["Scoped Repositories / Handlers"]
-    Service -->|"6. Dispose Scope (Clean Teardown)"| Done["Done"]
+    Job["Background Consumer / Cron Worker"] -->|"1. GetTenantAsync(tenantId, ct)"| Store["ITenantStore"]
+    Store -->|"2. Result<ITenantInfo> (check IsSuccess & IsActive)"| Job
+    Job -->|"3. CreateScope(tenantResult.Value, BackgroundJob)"| Factory["ITenantScopeFactory"]
+    Factory -->|"4. Spawn Isolated DI & Lexical Scope"| Scope["ITenantScope\n(Scoped ITenantContext Bound)"]
+    Scope -->|"5. Resolve Scoped Services & Execute"| Service["Scoped Repositories / Handlers"]
+    Service -->|"6. await using DisposeAsync()"| Done["Deterministic Teardown"]
 ```
 
 ---
 
 ## 3. Implementation Patterns
 
-### Pattern A: Message Consumer (Single Tenant)
+### Pattern A: Single-Tenant Queue Consumer (`Result<ITenantInfo>` + `ITenantScopeFactory`)
+
+`ITenantStore.GetTenantAsync` returns `Result<ITenantInfo>` (from `EricksonLopez.Result`). Always verify `tenantResult.IsSuccess` and `tenantResult.Value.IsActive` before opening the scope. Pass `TenantResolutionSource.BackgroundJob` when you want explicit background audit attribution (note that `CreateScope(ITenantInfo, TenantResolutionSource)` defaults `source` to `TenantResolutionSource.ExplicitScope` when omitted):
 
 ```csharp
+using System;
+using System.Threading;
+using System.Threading.Tasks;
 using EricksonLopez.MultiTenancy;
 using Microsoft.Extensions.DependencyInjection;
 
-public class OrderSubmittedConsumer
+public sealed class OrderSubmittedConsumer
 {
     private readonly ITenantStore _tenantStore;
     private readonly ITenantScopeFactory _scopeFactory;
@@ -53,17 +61,20 @@ public class OrderSubmittedConsumer
 
     public async Task ConsumeAsync(OrderSubmittedMessage message, CancellationToken ct)
     {
-        // 1. Resolve tenant metadata from message header
-        var tenantInfo = await _tenantStore.GetTenantAsync(message.TenantId, ct);
-        if (tenantInfo is null || !tenantInfo.IsActive)
+        // 1. Fetch Result<ITenantInfo> from store and verify active state
+        var tenantResult = await _tenantStore.GetTenantAsync(message.TenantId, ct);
+        if (!tenantResult.IsSuccess || !tenantResult.Value.IsActive)
         {
-            throw new InvalidOperationException($"Tenant {message.TenantId} is not active or does not exist.");
+            throw new InvalidOperationException(
+                $"Tenant '{message.TenantId}' could not be resolved or is inactive.");
         }
 
-        // 2. Create an isolated tenant scope
-        await using var scope = _scopeFactory.CreateScope(tenantInfo);
+        // 2. Open an isolated DI scope (defaults to ExplicitScope; pass BackgroundJob for audit tagging)
+        await using var scope = _scopeFactory.CreateScope(
+            tenantResult.Value,
+            TenantResolutionSource.BackgroundJob);
 
-        // 3. Resolve scoped dependencies within the tenant context
+        // 3. Resolve scoped dependencies inside the isolated tenant scope
         var orderService = scope.ServiceProvider.GetRequiredService<IOrderProcessingService>();
         await orderService.ProcessOrderAsync(message.OrderId, ct);
     }
@@ -72,18 +83,21 @@ public class OrderSubmittedConsumer
 
 ---
 
-### Pattern B: Batch Background Processing (Multi-Tenant Loop)
+### Pattern B: Multi-Tenant Scheduled Loop (`BackgroundService` + `GetAllStreamAsync`)
 
 > [!IMPORTANT]
-> **Batch Isolation Invariant:** When iterating over multiple tenants in a scheduled job, you **MUST** create and dispose a separate `ITenantScope` for every single tenant. Never reuse the same DI scope across different tenants.
+> **Batch Isolation Invariant:** When iterating across multiple tenants, you **MUST** create and dispose a fresh `ITenantScope` inside the loop body for every single tenant. Never reuse one `IServiceScope` across two tenants, and never inject `ITenantContext` directly into the `BackgroundService` constructor (`ELMT002`).
 
 ```csharp
+using System;
+using System.Threading;
+using System.Threading.Tasks;
 using EricksonLopez.MultiTenancy;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.DependencyInjection;
 
-public class DailyInvoiceGenerationService : BackgroundService
+public sealed class DailyInvoiceGenerationService : BackgroundService
 {
     private readonly ITenantStore _tenantStore;
     private readonly ITenantScopeFactory _scopeFactory;
@@ -103,48 +117,94 @@ public class DailyInvoiceGenerationService : BackgroundService
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            var activeTenants = await GetActiveTenantIdsAsync(stoppingToken);
-
-            foreach (var tenantId in activeTenants)
+            await foreach (var tenant in _tenantStore.GetAllStreamAsync(stoppingToken))
             {
-                var tenantInfo = await _tenantStore.GetTenantAsync(tenantId, stoppingToken);
-                if (tenantInfo is null) continue;
-
-                // Explicit scope per tenant guarantees zero context leakage
-                await using var scope = _scopeFactory.CreateScope(tenantInfo);
+                if (!tenant.IsActive)
+                {
+                    continue;
+                }
 
                 try
                 {
+                    await using var scope = _scopeFactory.CreateScope(
+                        tenant,
+                        TenantResolutionSource.BackgroundJob);
+
                     var billingProcessor = scope.ServiceProvider.GetRequiredService<IBillingProcessor>();
                     await billingProcessor.GeneratePendingInvoicesAsync(stoppingToken);
                 }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    throw;
+                }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex, "Failed to process invoices for tenant {TenantId}", tenantId);
+                    _logger.LogError(ex, "Failed to process invoices for tenant {TenantId}", tenant.Id);
                 }
             }
 
-            // Wait until next billing cycle
             await Task.Delay(TimeSpan.FromHours(24), stoppingToken);
         }
-    }
-
-    private Task<IEnumerable<TenantId>> GetActiveTenantIdsAsync(CancellationToken ct)
-    {
-        // Load active tenant IDs from store
-        return Task.FromResult<IEnumerable<TenantId>>(new[]
-        {
-            TenantId.Create("11111111-1111-1111-1111-111111111111"),
-            TenantId.Create("22222222-2222-2222-2222-222222222222")
-        });
     }
 }
 ```
 
 ---
 
-## 4. Key Invariants
+### Pattern C: 1:N Holding Multi-Company Orchestration (`MultiTenantJobExecutor`)
 
-1. **Audit Source Tagging:** Contexts created via `ITenantScopeFactory` automatically set `ITenantContext.Source = TenantResolutionSource.BackgroundJob`.
-2. **Immutable Binding:** The tenant context inside an `ITenantScope` cannot be mutated or reassigned.
-3. **Deterministic Cleanup:** Disposing the `ITenantScope` (via `await using`) resets the scoped accessor and disposes all scoped database connections.
+For 1:N holding architectures where a single job must discover active `(TenantId, CompanyId)` targets in `ExecutionPlane.Control` and then process each company in an isolated `ExecutionPlane.Tenant` (`IsBackgroundExecution = true`) scope with automatic per-company fault isolation:
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using EricksonLopez.MultiTenancy;
+using EricksonLopez.MultiTenancy.Jobs;
+using Microsoft.Extensions.DependencyInjection;
+
+// 1. Register in Program.cs:
+builder.Services.AddMultiTenancy();
+builder.Services.AddMultiTenantJobExecutor<CatalogCompanyDiscoveryService>();
+
+// 2. Execute fault-isolated per-company work:
+var executor = app.Services.GetRequiredService<IMultiTenantJobExecutor>();
+int succeededCount = await executor.ForEachActiveCompanyAsync(
+    jobName: "nightly-ledger-close",
+    action: async (TenantCompanyScope target, IServiceProvider scopedProvider, CancellationToken ct) =>
+    {
+        var planeContext = scopedProvider.GetRequiredService<IMultiPlaneContext>();
+        // planeContext.Plane == ExecutionPlane.Tenant
+        // planeContext.TenantId == target.TenantId
+        // planeContext.CompanyId == target.CompanyId
+        // planeContext.IsBackgroundExecution == true
+        var ledger = scopedProvider.GetRequiredService<ICompanyLedgerService>();
+        await ledger.ClosePeriodAsync(ct);
+    },
+    cancellationToken: stoppingToken);
+
+// 3. Implement ITenantCompanyDiscoveryService (executed automatically in ExecutionPlane.Control)
+public sealed class CatalogCompanyDiscoveryService : ITenantCompanyDiscoveryService
+{
+    public Task<IReadOnlyList<TenantCompanyScope>> GetActiveCompaniesAsync(CancellationToken ct = default)
+    {
+        IReadOnlyList<TenantCompanyScope> targets =
+        [
+            new TenantCompanyScope(
+                TenantId.Create("11111111-1111-1111-1111-111111111111"),
+                Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"))
+        ];
+        return Task.FromResult(targets);
+    }
+}
+```
+
+---
+
+## 4. Key Lifecycle Invariants
+
+1. **Explicit Default Resolution Source:** `ITenantScopeFactory.CreateScope(ITenantInfo tenant, TenantResolutionSource source = TenantResolutionSource.ExplicitScope)` defaults `ITenantContext.Source` to `TenantResolutionSource.ExplicitScope`; pass `TenantResolutionSource.BackgroundJob` when tagging scheduled or queue-driven background scopes.
+2. **Fail-Closed Inactive Guard (`BC-002`):** Calling `CreateScope` with an inactive tenant (`!tenant.IsActive`) immediately throws `TenantInactiveException`.
+3. **Immutable Scope Binding:** `ScopedTenantContextAccessor` inside `ITenantScope` is write-once and cannot be overwritten mid-job.
+4. **Deterministic Async Disposal:** `ITenantScope` implements both `IAsyncDisposable` and `IDisposable`; always prefer `await using` so `IAsyncDisposable`-only scoped services (such as `DbConnection`s) dispose cleanly while restoring outer lexical context.

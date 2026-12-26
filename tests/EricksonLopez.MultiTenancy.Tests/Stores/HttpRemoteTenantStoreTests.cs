@@ -324,10 +324,11 @@ public class HttpRemoteTenantStoreTests
     }
 
     [Fact]
-    public void Constructor_OptionsConfiguration_AppliesBaseAddressAndTimeout()
+    public void Constructor_OptionsConfiguration_AppliesBaseAddressWithoutMutatingHttpClientTimeout()
     {
         var handler = new TestHttpMessageHandler((req, ct) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)));
         var httpClient = new HttpClient(handler);
+        var originalTimeout = httpClient.Timeout;
 
         var options = Opt.Create(new HttpRemoteTenantStoreOptions
         {
@@ -336,8 +337,9 @@ public class HttpRemoteTenantStoreTests
         });
 
         var store = new HttpRemoteTenantStore<TenantInfo>(httpClient, options);
+        store.Should().NotBeNull();
         httpClient.BaseAddress.Should().Be(new Uri("https://custom.tenants.com"));
-        httpClient.Timeout.Should().Be(TimeSpan.FromSeconds(15));
+        httpClient.Timeout.Should().Be(originalTimeout);
     }
 
     [Fact]
@@ -383,6 +385,162 @@ public class HttpRemoteTenantStoreTests
 
         var lookupStore = sp.GetService<ITenantLookupStore<TenantInfo>>();
         lookupStore.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task GetTenantAsync_WithJsonTypeInfo_DeserializesUsingSourceGeneratedTypeInfo()
+    {
+        var jsonOptions = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
+        {
+            TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver()
+        };
+        var typeInfo = (System.Text.Json.Serialization.Metadata.JsonTypeInfo<TenantInfo>)jsonOptions.GetTypeInfo(typeof(TenantInfo));
+
+        var json = $"{{\"Id\":\"{AlphaGuid}\",\"Name\":\"AOT Tenant\",\"ConnectionString\":\"Data Source=aot.db\",\"IsActive\":true}}";
+        var handler = new TestHttpMessageHandler((req, ct) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json")
+        }));
+
+        var httpClient = new HttpClient(handler) { BaseAddress = new Uri("https://tenants.example.com") };
+        var store = new HttpRemoteTenantStore<TenantInfo>(httpClient, Opt.Create(new HttpRemoteTenantStoreOptions()), typeInfo);
+
+        var result = await store.GetTenantAsync(AlphaTenantId);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Id.Should().Be(AlphaTenantId);
+        result.Value.Name.Should().Be("AOT Tenant");
+    }
+
+    [Fact]
+    public async Task GetTenantByIdentifierAsync_WithJsonTypeInfo_DeserializesUsingSourceGeneratedTypeInfo()
+    {
+        var jsonOptions = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
+        {
+            TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver()
+        };
+        var typeInfo = (System.Text.Json.Serialization.Metadata.JsonTypeInfo<TenantInfo>)jsonOptions.GetTypeInfo(typeof(TenantInfo));
+
+        var json = $"{{\"Id\":\"{AlphaGuid}\",\"Name\":\"aot-identifier\",\"ConnectionString\":\"Data Source=aot.db\",\"IsActive\":true}}";
+        var handler = new TestHttpMessageHandler((req, ct) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json")
+        }));
+
+        var httpClient = new HttpClient(handler) { BaseAddress = new Uri("https://tenants.example.com") };
+        var store = new HttpRemoteTenantStore<TenantInfo>(httpClient, Opt.Create(new HttpRemoteTenantStoreOptions()), typeInfo);
+
+        var result = await store.GetTenantByIdentifierAsync("aot-identifier");
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Id.Should().Be(AlphaTenantId);
+        result.Value.Name.Should().Be("aot-identifier");
+    }
+
+    private sealed record CustomRemoteTenant(TenantId Id, string Name) : ITenantInfo
+    {
+        public string? ConnectionString => null;
+        public bool IsActive => true;
+        public System.Collections.Generic.IReadOnlyDictionary<string, string> Properties { get; } =
+            System.Collections.ObjectModel.ReadOnlyDictionary<string, string>.Empty;
+    }
+
+    [Fact]
+    public async Task RequireHttps_PerRequestTimeout_CustomTenantAndSharedClient_EnforceTransportAndTimeoutInvariants()
+    {
+        var handler = new TestHttpMessageHandler((req, ct) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound)));
+
+        // Non-loopback HTTP must be rejected by default when RequireHttps = true
+        var actInsecureOptions = () => new HttpRemoteTenantStore<TenantInfo>(
+            new HttpClient(handler),
+            Opt.Create(new HttpRemoteTenantStoreOptions { BaseAddress = new Uri("http://insecure.remote.com") }));
+        actInsecureOptions.Should().Throw<ArgumentException>();
+
+        var actInsecureClient = () => new HttpRemoteTenantStore<TenantInfo>(
+            new HttpClient(handler) { BaseAddress = new Uri("http://insecure.remote.com") },
+            Opt.Create(new HttpRemoteTenantStoreOptions()));
+        actInsecureClient.Should().Throw<ArgumentException>();
+
+        var actRelativeBase = () => new HttpRemoteTenantStore<TenantInfo>(
+            new HttpClient(handler),
+            Opt.Create(new HttpRemoteTenantStoreOptions { BaseAddress = new Uri("/relative", UriKind.Relative) }));
+        actRelativeBase.Should().Throw<ArgumentException>();
+
+        var actFtpScheme = () => new HttpRemoteTenantStore<TenantInfo>(
+            new HttpClient(handler),
+            Opt.Create(new HttpRemoteTenantStoreOptions { BaseAddress = new Uri("ftp://files.remote.com"), RequireHttps = false }));
+        actFtpScheme.Should().Throw<ArgumentException>();
+
+        // Loopback HTTP is permitted for local dev/test harnesses, and explicit RequireHttps = false permits HTTP
+        var loopbackStore = new HttpRemoteTenantStore<TenantInfo>(
+            new HttpClient(handler) { BaseAddress = new Uri("http://localhost:5080") },
+            Opt.Create(new HttpRemoteTenantStoreOptions()));
+        (await loopbackStore.GetTenantAsync(AlphaTenantId)).Error.Code.Should().Be("Tenant.NotFound");
+
+        var optOutStore = new HttpRemoteTenantStore<TenantInfo>(
+            new HttpClient(handler),
+            Opt.Create(new HttpRemoteTenantStoreOptions
+            {
+                BaseAddress = new Uri("http://internal.mesh.local"),
+                RequireHttps = false
+            }));
+        (await optOutStore.GetTenantAsync(AlphaTenantId)).Error.Code.Should().Be("Tenant.NotFound");
+
+        // Absolute insecure EndpointTemplate rejected at request time
+        var insecureTemplateStore = new HttpRemoteTenantStore<TenantInfo>(
+            new HttpClient(handler),
+            Opt.Create(new HttpRemoteTenantStoreOptions
+            {
+                EndpointTemplate = "http://attacker.remote/{0}",
+                IdentifierEndpointTemplate = "http://attacker.remote/by-id/{0}"
+            }));
+        (await insecureTemplateStore.GetTenantAsync(AlphaTenantId)).Error.Code.Should().Be("RemoteStore.InsecureTransport");
+        (await insecureTemplateStore.GetTenantByIdentifierAsync("acme")).Error.Code.Should().Be("RemoteStore.InsecureTransport");
+
+        // Per-request timeout cancels slow remote calls without mutating HttpClient.Timeout or rethrowing caller OCE
+        var slowHandler = new TestHttpMessageHandler(async (req, ct) =>
+        {
+            var tcs = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+            await using var reg = ct.Register(() => tcs.TrySetCanceled(ct));
+            return await tcs.Task;
+        });
+        var timeoutStore = new HttpRemoteTenantStore<TenantInfo>(
+            new HttpClient(slowHandler) { BaseAddress = new Uri("https://tenants.example.com") },
+            Opt.Create(new HttpRemoteTenantStoreOptions { Timeout = TimeSpan.FromMilliseconds(20) }));
+        var timeoutResult = await timeoutStore.GetTenantAsync(AlphaTenantId);
+        timeoutResult.IsFailure.Should().BeTrue();
+        timeoutResult.Error.Code.Should().Be("RemoteStore.Unavailable");
+
+        // Custom TTenant fallback path (without JsonTypeInfo) + GUID identifier match
+        var customJson = $"{{\"id\":\"{AlphaGuid}\",\"name\":\"custom-acme\"}}";
+        var customHandler = new TestHttpMessageHandler((req, ct) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(customJson, System.Text.Encoding.UTF8, "application/json")
+        }));
+        var customStore = new HttpRemoteTenantStore<CustomRemoteTenant>(
+            new HttpClient(customHandler) { BaseAddress = new Uri("https://tenants.example.com") },
+            Opt.Create(new HttpRemoteTenantStoreOptions { Timeout = TimeSpan.Zero }));
+        (await customStore.GetTenantAsync(AlphaTenantId)).IsSuccess.Should().BeTrue();
+        (await customStore.GetTenantByIdentifierAsync(AlphaGuid.ToString("D"))).IsSuccess.Should().BeTrue();
+
+        // AddHttpRemoteTenantStore JsonTypeInfo overload + shared default HttpClient multi-scope safety
+        var services = new ServiceCollection();
+        System.Text.Json.Serialization.Metadata.JsonTypeInfo<TenantInfo>? nullTypeInfo = null;
+        Action nullArg = () => services.AddHttpRemoteTenantStore(nullTypeInfo!);
+        nullArg.Should().Throw<ArgumentNullException>();
+
+        var jsonOpts = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
+        {
+            TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver()
+        };
+        var ti = (System.Text.Json.Serialization.Metadata.JsonTypeInfo<TenantInfo>)jsonOpts.GetTypeInfo(typeof(TenantInfo));
+        services.AddHttpRemoteTenantStore(ti, o => o.BaseAddress = new Uri("https://shared.catalog.internal"));
+
+        using var sp = services.BuildServiceProvider();
+        using var scope1 = sp.CreateScope();
+        using var scope2 = sp.CreateScope();
+        scope1.ServiceProvider.GetRequiredService<ITenantStore<TenantInfo>>().Should().NotBeNull();
+        scope2.ServiceProvider.GetRequiredService<ITenantLookupStore>().Should().NotBeNull();
     }
 
     private sealed class TestHttpMessageHandler : HttpMessageHandler

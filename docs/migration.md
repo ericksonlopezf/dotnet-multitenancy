@@ -2,6 +2,8 @@
 
 This guide details how to migrate existing applications to the modern `EricksonLopez.MultiTenancy` architecture.
 
+> **Upgrading from `v2.0.0` to `v3.0.0`?** See [`migration-v3.md`](migration-v3.md) for all `v3.0.0` breaking changes (`BC-018`–`BC-022`).
+
 ---
 
 ## 1. Migration Overview

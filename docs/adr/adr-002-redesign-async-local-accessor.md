@@ -63,3 +63,11 @@ None — both implementations are AOT-safe. No reflection in either.
 - `ServiceCollectionExtensions` (updated registration)
 - `TenantResolutionMiddleware` (calls accessor.set — now write-once)
 - `ITenantScopeFactory` (creates new scope with fresh accessor per background operation)
+
+## v3.0 / v3.1 Lexical Scope Refinement (`AmbientTenantContextHolder` & `AmbientMultiPlaneContextAccessor`)
+While `ITenantContextAccessor` (`ScopedTenantContextAccessor`) remains strictly instance-based, `Scoped`, and write-once without static fields, non-HTTP background execution (`DefaultTenantScopeFactory` -> `AmbientTenantContextHolder`) and 5-Plane execution (`AmbientMultiPlaneContextAccessor` -> `IMultiPlaneContextAccessor.BeginScope`) require controlled lexical propagation across `async`/`await` continuations where no `HttpContext` exists.
+
+To preserve every security invariant of `ADR-002` and `REJECT-007`:
+1. Neither `AmbientTenantContextHolder.Current` nor `IMultiPlaneContextAccessor.Current` exposes a public setter — arbitrary global mutation is impossible.
+2. State can only be established via lexical `IDisposable` scope guards (`SetCurrentScoped` / `BeginScope` / `ITenantScopeFactory.CreateScope`).
+3. Scopes form a parent-linked `ScopeNode` chain with atomic disposal tracking so out-of-order disposal or orphaned fire-and-forget tasks never leak or resurrect disposed tenant contexts.

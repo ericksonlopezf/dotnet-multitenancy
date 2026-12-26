@@ -2,12 +2,13 @@
 
 ## Supported Versions
 
-We provide security updates and patches for the current major version.
+We provide active maintenance and security updates according to the release support lifecycle below:
 
 | Version | Supported Target Frameworks | Security Support Status |
 | :--- | :--- | :--- |
-| **1.0.x** | `.NET 8.0`, `.NET 9.0` | :white_check_mark: Supported (Current) |
-| **< 1.0.0** | All | :x: Unsupported (Pre-release) |
+| **3.0.x** | `.NET 10.0 LTS` (`netstandard2.0` for Analyzers) | :white_check_mark: Staged Candidate (`main`) / Supported |
+| **2.0.x** | `.NET 10.0 LTS` | :warning: Latest NuGet.org Stable Baseline (Security Fixes) |
+| **< 2.0** | All | :x: End of Life |
 
 ---
 
@@ -29,21 +30,25 @@ We take the security of `EricksonLopez.MultiTenancy` seriously. If you discover 
 
 ## Supply Chain Security
 
-The `EricksonLopez.MultiTenancy` ecosystem implements modern DevSecOps supply chain security standards:
+The `EricksonLopez.MultiTenancy` ecosystem implements modern DevSecOps supply chain security controls:
 
-- **Sigstore Provenance Attestation:** All published packages include SLSA-compliant build provenance attestations generated via `actions/attest-build-provenance` in GitHub Actions.
-- **NuGet Trusted Publishing (OIDC):** Package publishing uses passwordless OpenID Connect (OIDC) authentication directly with NuGet.org, eliminating long-lived API keys.
-- **Strong Name Signing:** Assemblies are signed with a dedicated Strong Name Key (`.snk`) to ensure binary integrity and identity.
-- **Central Package Management (CPM):** All NuGet dependency versions are centrally locked in `Directory.Packages.props`.
-- **Deterministic & SourceLink Builds:** Packages include SourceLink metadata, embedded symbol packages (`.snupkg`), and continuous integration flags for verifiable reproduction.
+- **Sigstore Provenance Attestation:** Published packages include SLSA build provenance attestations generated via `actions/attest-build-provenance` in GitHub Actions (`publish.yml`).
+- **NuGet Trusted Publishing (OIDC):** Package publishing uses passwordless OpenID Connect (OIDC) federation directly with NuGet.org, eliminating long-lived static API keys.
+- **Central Package Management (CPM) & Vulnerability Auditing:** All NuGet dependency versions are centrally pinned in `Directory.Packages.props` with `<NuGetAudit>true</NuGetAudit>` (`NuGetAuditMode=all`, `NuGetAuditLevel=low`).
+- **Deterministic & SourceLink Builds:** Packages are built with `<Deterministic>true</Deterministic>`, `<ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>`, SourceLink repository metadata, and `.snupkg` symbol packages for verifiable source traceability.
+
+### Note on OSS Assembly Strong-Naming (`EricksonLopez.snk`)
+
+Assemblies are strong-named (`EricksonLopez.snk`) solely to provide **CLR assembly identity compatibility (`PublicKeyToken`)** so strong-named enterprise .NET applications can reference `EricksonLopez.MultiTenancy.*` packages without compiler errors (`CS8002`). Per [Microsoft's official strong-naming security guidance](https://learn.microsoft.com/dotnet/standard/assembly/strong-named), `.snk` strong-naming is **not** a cryptographic tamper-resistance mechanism or supply-chain authenticity boundary on modern .NET; artifact authenticity and provenance are enforced by **NuGet OIDC Trusted Publishing** and **Sigstore SLSA build provenance attestations**.
 
 ---
 
 ## Security Boundaries and Invariants
 
-When using `EricksonLopez.MultiTenancy`, understand the following security model boundaries:
+When deploying `EricksonLopez.MultiTenancy`, uphold the following defense-in-depth invariants:
 
-1. **Application Context Is Not Isolation:** Resolving a tenant in .NET does not guarantee isolation at the data tier. Always configure database-level isolation (e.g., PostgreSQL Row Level Security with `SET LOCAL`).
-2. **Claims Precedence Policy:** Authenticated JWT claims always take precedence over client-provided headers (`X-Tenant-ID`) or route parameters. Conflicting tenant identifiers trigger a fail-closed exception (ADR-008).
-3. **Async Context Scoping:** `ITenantContextAccessor` is registered as **Scoped** to prevent ambient state leakage across threads and recycled connection pools.
-4. **No Implicit SQL Rewriting:** Queries must explicitly filter by `tenant_id` alongside database RLS policies (ADR-007).
+1. **Application Context Is Not Data-Tier Isolation:** Resolving a tenant in .NET does not isolate storage by itself. Always enforce database-tier isolation (e.g., PostgreSQL `FORCE ROW LEVEL SECURITY` with `SET LOCAL`, SQL Server `SECURITY POLICY`, Oracle `DBMS_RLS` VPD, MySQL/MariaDB invoker-function views with triggers and base-table privilege revocation, or SQLite database-per-tenant files).
+2. **Claims Precedence & Fail-Closed Conflict Detection (ADR-003, ADR-008):** Authenticated principal claims always supersede untrusted transport headers (`X-Tenant-ID`), hosts, or routes. All registered strategies are evaluated without short-circuiting; disagreeing strategies fail closed with `TenantResolutionConflictException` / `HTTP 409 Conflict`.
+3. **5-Plane Execution Separation (`ExecutionPlane`):** Control, Tenant, M2M, and Bootstrap execution planes enforce strict mutual exclusion via `MultiPlaneContextValidator` so administrative, human-tenant, service-principal, and offline bootstrap contexts never cross-contaminate.
+4. **Scoped & Lexical Lifecycle Isolation:** `ITenantContextAccessor` is **Scoped** (`ScopedTenantContextAccessor`, write-once per scope), while background/multi-plane lexical scopes (`ITenantScopeFactory`, `MultiTenantJobExecutor`) deterministically restore state on disposal.
+5. **No Implicit SQL Rewriting & Compile-Time Guardians (ADR-007):** Queries explicitly parameterize tenant boundaries alongside database policies, guarded at compile time by Roslyn analyzers `ELMT001`–`ELMT004`.

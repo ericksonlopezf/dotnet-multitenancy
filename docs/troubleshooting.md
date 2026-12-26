@@ -6,10 +6,10 @@ This guide provides diagnostics and solutions for common configuration errors, r
 
 ## 1. Resolution & Lifecycle Exceptions
 
-### A. `InvalidOperationException`
-- **Symptom:** HTTP 400 Bad Request returned with message `Resolution conflict detected between strategies`.
-- **Root Cause:** Two or more configured strategies resolved differing tenant IDs during the same request (e.g. JWT claims resolved Tenant A, but the `X-Tenant-ID` header resolved Tenant B).
-- **Fix (ADR-008):** Ensure clients do not supply conflicting headers. If headers are used for service-to-service calls, do not pass conflicting JWT tokens.
+### A. `TenantResolutionConflictException` (`HTTP 409 Conflict`)
+- **Symptom:** `TenantResolutionConflictException` thrown (or **HTTP 409 Conflict** Problem Details returned when `WriteProblemDetailsOnConflict = true`) indicating a resolution conflict between strategies.
+- **Root Cause:** Two or more configured strategies resolved differing non-empty `TenantId` values during the same request (e.g., JWT claims resolved Tenant A, while a route or header resolved Tenant B).
+- **Fix (ADR-008):** Ensure clients do not supply contradictory headers or route identifiers alongside authenticated claims.
 
 ---
 
@@ -27,19 +27,23 @@ This guide provides diagnostics and solutions for common configuration errors, r
 
 ---
 
-## 2. Roslyn Analyzer Errors
+## 2. Roslyn Analyzer Diagnostics (`ELMT001`–`ELMT004`)
 
-### `ELMT001`: Static `TenantContext` Field
-- **Error:** `ELMT001: ITenantContext must not be stored in a static field.`
-- **Fix:** Replace static field storage with scoped dependency injection into class constructors.
+### `ELMT001`: Static `TenantContext` Field or Property
+- **Warning:** `ELMT001: Member '...' is static and stores tenant context type '...', which can cause cross-tenant context leakage`
+- **Fix:** Remove `static` (via the built-in CodeFix) and use scoped constructor dependency injection.
 
-### `ELMT002`: `TenantContext` in Singleton Service
-- **Error:** `ELMT002: Cannot inject Scoped ITenantContext into Singleton service.`
-- **Fix:** Change the service lifetime to `Scoped`, or inject `ITenantScopeFactory` / `IServiceProvider` to resolve the context on-demand.
+### `ELMT002`: Captive `TenantContext` in Singleton or Hosted Worker
+- **Warning:** `ELMT002: Scoped tenant context referenced inside a Singleton, Cache, or IHostedService/BackgroundService.`
+- **Fix:** Change the service lifetime to `Scoped`, pass `TenantId` at the method boundary, or inject `ITenantScopeFactory` / `IMultiTenantJobExecutor` in background workers.
 
 ### `ELMT003`: Dapper Query Without Tenant Parameter
 - **Warning:** `ELMT003: Dapper query executed without tenant parameter helper.`
-- **Fix:** Use `tenantContext.CreateTenantParameters()` or `parameters.WithTenant(tenantContext)`.
+- **Fix:** Use `tenantContext.CreateTenantParameters()`, `parameters.WithTenant(tenantContext)`, `WithOrganization(...)`, or `CreateMultiPlaneParameters()`.
+
+### `ELMT004`: Superuser Database Connection String
+- **Warning:** `ELMT004: Connection string contains superuser credential ('postgres', 'sa', 'root', 'sys', 'system'), which bypasses multi-tenant Row-Level Security isolation.`
+- **Fix:** Provision a least-privilege runtime database role (`NOBYPASSRLS`) and externalize connection secrets.
 
 ---
 

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <Description>OpenTelemetry distributed tracing, metrics, and W3C baggage propagation for EricksonLopez.MultiTenancy.</Description>
     <PackageTags>$(CommonPackageTags);opentelemetry;tracing;metrics;observability;telemetry;w3c-baggage;distributed-tracing;native-aot</PackageTags>
     <IsAotCompatible>true</IsAotCompatible>
@@ -17,4 +17,7 @@
     <ProjectReference Include="..\EricksonLopez.MultiTenancy.Abstractions\EricksonLopez.MultiTenancy.Abstractions.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="All" />
+  </ItemGroup>
 </Project>

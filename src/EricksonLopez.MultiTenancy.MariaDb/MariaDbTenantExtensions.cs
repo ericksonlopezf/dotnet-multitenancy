@@ -1,11 +1,13 @@
 // Copyright © Erickson Lopez. MIT License.
+#nullable enable
 using System;
 using System.Data;
 using System.Data.Common;
 using System.Diagnostics.CodeAnalysis;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using Dapper;
+using MySqlConnector;
 
 namespace EricksonLopez.MultiTenancy.MariaDb;
 
@@ -24,9 +26,17 @@ namespace EricksonLopez.MultiTenancy.MariaDb;
 /// WHERE tenant_id = @app_tenant_id;
 /// </code>
 /// </para>
+/// <para>
+/// Connection pooling notice: Because MariaDB user variables are connection-scoped, always prefer
+/// <see cref="BeginTenantTransactionAsync"/> so the variable is automatically reset to <c>NULL</c> with
+/// <see cref="CancellationToken.None"/> upon commit, rollback, or disposal.
+/// </para>
 /// </remarks>
-public static class MariaDbTenantExtensions
+public static partial class MariaDbTenantExtensions
 {
+    [GeneratedRegex(@"^[a-zA-Z_][a-zA-Z0-9_]{0,63}$", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex SafeIdentifierRegex();
+
     /// <summary>
     /// Specifies the default MariaDB session variable name used to store the tenant identifier.
     /// </summary>
@@ -41,12 +51,13 @@ public static class MariaDbTenantExtensions
     /// <param name="variableName">The user variable name (without the '@' prefix). Defaults to <see cref="DefaultTenantVariableName"/>.</param>
     /// <param name="cancellationToken">A token that can be used to cancel the asynchronous operation.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="connection"/> or <paramref name="tenantContext"/> is <see langword="null"/></exception>
-    /// <exception cref="ArgumentException"><paramref name="variableName"/> is <see langword="null"/>, empty, or consists only of white-space characters</exception>
-    /// <exception cref="InvalidOperationException"><paramref name="transaction"/> is <see langword="null"/></exception>
-    /// <exception cref="TenantNotFoundException">No tenant has been resolved in the current context or the tenant identifier is empty</exception>
-    [SuppressMessage("Security", "S2077:Formatting SQL queries is an anti-pattern and can lead to SQL injection vulnerabilities", Justification = "Variable name is validated and cannot be parameterized in MariaDB SET statement syntax; the value is safely parameterized via @Value.")]
-    public static Task SetTenantSessionVariableAsync(
+    /// <exception cref="ArgumentNullException"><paramref name="connection"/> or <paramref name="tenantContext"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="variableName"/> is <see langword="null"/>, empty, or contains invalid characters.</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="transaction"/> is <see langword="null"/>.</exception>
+    /// <exception cref="TenantNotFoundException">No tenant has been resolved in the current context or the tenant identifier is empty.</exception>
+    /// <exception cref="TenantInactiveException">The resolved tenant is inactive or suspended.</exception>
+    [SuppressMessage("Security", "S2077:Formatting SQL queries is an anti-pattern and can lead to SQL injection vulnerabilities", Justification = "Variable name is validated against strict identifier regex and cannot be parameterized in MariaDB SET statement syntax; the value is safely parameterized via @Value.")]
+    public static async Task SetTenantSessionVariableAsync(
         this DbConnection connection,
         DbTransaction transaction,
         ITenantContext tenantContext,
@@ -63,10 +74,7 @@ public static class MariaDbTenantExtensions
                 "Call BeginTenantTransactionAsync() or BeginTransactionAsync() before calling SetTenantSessionVariableAsync().");
         }
 
-        if (string.IsNullOrWhiteSpace(variableName))
-        {
-            throw new ArgumentException("Variable name must not be null or whitespace.", nameof(variableName));
-        }
+        var cleanVarName = ValidateAndNormalizeVariableName(variableName);
 
         var tenant = tenantContext.RequiredTenant;
         var tenantIdValue = tenant.Id.Value;
@@ -76,19 +84,22 @@ public static class MariaDbTenantExtensions
             throw new TenantNotFoundException("Tenant identifier is empty. Cannot establish MariaDB tenant session variable.");
         }
 
-        var cleanVarName = variableName.TrimStart('@');
+        cancellationToken.ThrowIfCancellationRequested();
+
         var sql = $"SET @{cleanVarName} = @Value;";
 
-        var parameters = new DynamicParameters();
-        parameters.Add("Value", tenantIdValue.ToString(), DbType.String);
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.CommandType = CommandType.Text;
+        command.Transaction = UnwrapTransactionForCommand(command, transaction);
 
-        var command = new CommandDefinition(
-            sql,
-            parameters,
-            transaction: transaction,
-            cancellationToken: cancellationToken);
+        var valueParam = command.CreateParameter();
+        valueParam.ParameterName = "Value";
+        valueParam.DbType = DbType.String;
+        valueParam.Value = tenantIdValue.ToString();
+        command.Parameters.Add(valueParam);
 
-        return connection.ExecuteAsync(command);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -99,31 +110,28 @@ public static class MariaDbTenantExtensions
     /// <param name="variableName">The user variable name (without the '@' prefix). Defaults to <see cref="DefaultTenantVariableName"/>.</param>
     /// <param name="cancellationToken">A token that can be used to cancel the asynchronous operation.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="connection"/> is <see langword="null"/></exception>
-    /// <exception cref="ArgumentException"><paramref name="variableName"/> is <see langword="null"/>, empty, or consists only of white-space characters</exception>
-    [SuppressMessage("Security", "S2077:Formatting SQL queries is an anti-pattern and can lead to SQL injection vulnerabilities", Justification = "Variable name is validated and cannot be parameterized in MariaDB SET statement syntax; the value is set to literal NULL.")]
-    public static Task ResetTenantSessionVariableAsync(
+    /// <exception cref="ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="variableName"/> is <see langword="null"/>, empty, or contains invalid characters.</exception>
+    [SuppressMessage("Security", "S2077:Formatting SQL queries is an anti-pattern and can lead to SQL injection vulnerabilities", Justification = "Variable name is validated against strict identifier regex and cannot be parameterized in MariaDB SET statement syntax; the value is set to literal NULL.")]
+    public static async Task ResetTenantSessionVariableAsync(
         this DbConnection connection,
         DbTransaction? transaction = null,
         string variableName = DefaultTenantVariableName,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(connection);
+        var cleanVarName = ValidateAndNormalizeVariableName(variableName);
 
-        if (string.IsNullOrWhiteSpace(variableName))
-        {
-            throw new ArgumentException("Variable name must not be null or whitespace.", nameof(variableName));
-        }
+        cancellationToken.ThrowIfCancellationRequested();
 
-        var cleanVarName = variableName.TrimStart('@');
         var sql = $"SET @{cleanVarName} = NULL;";
 
-        var command = new CommandDefinition(
-            sql,
-            transaction: transaction,
-            cancellationToken: cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.CommandType = CommandType.Text;
+        command.Transaction = UnwrapTransactionForCommand(command, transaction);
 
-        return connection.ExecuteAsync(command);
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -132,29 +140,25 @@ public static class MariaDbTenantExtensions
     /// <param name="connection">The open database connection.</param>
     /// <param name="transaction">The optional active MariaDB transaction.</param>
     /// <param name="variableName">The user variable name (without the '@' prefix). Defaults to <see cref="DefaultTenantVariableName"/>.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="connection"/> is <see langword="null"/></exception>
-    /// <exception cref="ArgumentException"><paramref name="variableName"/> is <see langword="null"/>, empty, or consists only of white-space characters</exception>
-    [SuppressMessage("Security", "S2077:Formatting SQL queries is an anti-pattern and can lead to SQL injection vulnerabilities", Justification = "Variable name is validated and cannot be parameterized in MariaDB SET statement syntax; the value is set to literal NULL.")]
+    /// <exception cref="ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="variableName"/> is <see langword="null"/>, empty, or contains invalid characters.</exception>
+    [SuppressMessage("Security", "S2077:Formatting SQL queries is an anti-pattern and can lead to SQL injection vulnerabilities", Justification = "Variable name is validated against strict identifier regex and cannot be parameterized in MariaDB SET statement syntax; the value is set to literal NULL.")]
     public static void ResetTenantSessionVariable(
         this DbConnection connection,
         DbTransaction? transaction = null,
         string variableName = DefaultTenantVariableName)
     {
         ArgumentNullException.ThrowIfNull(connection);
+        var cleanVarName = ValidateAndNormalizeVariableName(variableName);
 
-        if (string.IsNullOrWhiteSpace(variableName))
-        {
-            throw new ArgumentException("Variable name must not be null or whitespace.", nameof(variableName));
-        }
-
-        var cleanVarName = variableName.TrimStart('@');
         var sql = $"SET @{cleanVarName} = NULL;";
 
-        var command = new CommandDefinition(
-            sql,
-            transaction: transaction);
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.CommandType = CommandType.Text;
+        command.Transaction = UnwrapTransactionForCommand(command, transaction);
 
-        connection.Execute(command);
+        command.ExecuteNonQuery();
     }
 
     /// <summary>
@@ -166,7 +170,10 @@ public static class MariaDbTenantExtensions
     /// <param name="variableName">The user variable name (without the '@' prefix).</param>
     /// <param name="cancellationToken">A token that can be used to cancel the asynchronous operation.</param>
     /// <returns>A task representing the asynchronous operation. The task result contains the started transaction with tenant context applied.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="connection"/> or <paramref name="tenantContext"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="connection"/> or <paramref name="tenantContext"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="variableName"/> is invalid.</exception>
+    /// <exception cref="TenantNotFoundException">No tenant has been resolved in <paramref name="tenantContext"/> or the tenant identifier is empty.</exception>
+    /// <exception cref="TenantInactiveException">The resolved tenant is inactive or suspended.</exception>
     public static async Task<DbTransaction> BeginTenantTransactionAsync(
         this DbConnection connection,
         ITenantContext tenantContext,
@@ -176,6 +183,7 @@ public static class MariaDbTenantExtensions
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(tenantContext);
+        _ = ValidateAndNormalizeVariableName(variableName);
 
         if (connection.State != ConnectionState.Open)
         {
@@ -188,7 +196,7 @@ public static class MariaDbTenantExtensions
         var transaction = new MariaDbTenantSessionTransaction(
             rawTransaction,
             connection,
-            conn => conn.ResetTenantSessionVariableAsync(variableName: variableName, cancellationToken: cancellationToken),
+            conn => conn.ResetTenantSessionVariableAsync(variableName: variableName, cancellationToken: CancellationToken.None),
             conn => conn.ResetTenantSessionVariable(variableName: variableName));
 
         try
@@ -202,7 +210,7 @@ public static class MariaDbTenantExtensions
             try
             {
                 // Stryker disable once boolean
-                await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
             }
             catch (Exception)
             {
@@ -213,9 +221,50 @@ public static class MariaDbTenantExtensions
                 // Stryker disable once boolean
                 await transaction.DisposeAsync().ConfigureAwait(false);
             }
+
             throw;
         }
 
         return transaction;
     }
+
+    private static string ValidateAndNormalizeVariableName(string variableName)
+    {
+        if (string.IsNullOrWhiteSpace(variableName))
+        {
+            throw new ArgumentException("Variable name must not be null or whitespace.", nameof(variableName));
+        }
+
+        var cleanVarName = variableName.TrimStart('@');
+        // Stryker disable once string : Parameter validation error message
+        if (string.IsNullOrWhiteSpace(cleanVarName) || !SafeIdentifierRegex().IsMatch(cleanVarName))
+        {
+            throw new ArgumentException(
+                $"Invalid MariaDB variable name: '{variableName}'. Only ASCII letters, digits, and underscores (starting with a letter or underscore, max 64 characters) are permitted.",
+                nameof(variableName));
+        }
+
+        return cleanVarName;
+    }
+
+    /// <summary>
+    /// Unwraps the underlying provider <see cref="DbTransaction"/> from a session-scoped tenant transaction decorator
+    /// so it can be assigned to concrete <see cref="MySqlCommand"/> or Dapper commands while keeping the outer decorator
+    /// responsible for <c>@app_tenant_id</c> cleanup on commit, rollback, or disposal.
+    /// </summary>
+    /// <param name="transaction">The active tenant or provider transaction.</param>
+    /// <returns>The underlying provider <see cref="DbTransaction"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="transaction"/> is <see langword="null"/>.</exception>
+    public static DbTransaction UnwrapTenantTransaction(this DbTransaction transaction)
+    {
+        ArgumentNullException.ThrowIfNull(transaction);
+        return transaction is MariaDbTenantSessionTransaction wrapper
+            ? wrapper.InnerTransaction
+            : transaction;
+    }
+
+    private static DbTransaction? UnwrapTransactionForCommand(DbCommand command, DbTransaction? transaction) =>
+        transaction is MariaDbTenantSessionTransaction wrapper && command is MySqlCommand
+            ? wrapper.InnerTransaction
+            : transaction;
 }

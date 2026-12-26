@@ -14,6 +14,12 @@ using Xunit;
 
 namespace EricksonLopez.MultiTenancy.UnitTests;
 
+[CollectionDefinition("OpenTelemetrySequential", DisableParallelization = true)]
+public sealed class OpenTelemetrySequentialCollectionDefinition
+{
+}
+
+[Collection("OpenTelemetrySequential")]
 public sealed class OpenTelemetryTests
 {
     private static readonly Guid ExpectedGuid = Guid.Parse("bbbbbbbb-0000-0000-0000-000000000002");
@@ -24,7 +30,7 @@ public sealed class OpenTelemetryTests
     {
         TenantActivitySource.ActivitySourceName.Should().Be("EricksonLopez.MultiTenancy");
         TenantActivitySource.Source.Name.Should().Be("EricksonLopez.MultiTenancy");
-        TenantActivitySource.Source.Version.Should().Be("2.0.0");
+        TenantActivitySource.Source.Version.Should().Be("3.1.0");
 
         TenantActivitySource.Tags.TenantId.Should().Be("tenant.id");
         TenantActivitySource.Tags.TenantName.Should().Be("tenant.name");
@@ -258,14 +264,16 @@ public sealed class OpenTelemetryTests
     }
 
     [Fact]
-    public void AddMultiTenancyOpenTelemetry_ValidServices_RegistersSingletonEnricher()
+    public void AddMultiTenancyOpenTelemetry_ValidServices_RegistersSingletonEnricherIdempotently()
     {
         var services = new ServiceCollection();
         var returnedServices = services.AddMultiTenancyOpenTelemetry();
+        services.AddMultiTenancyOpenTelemetry();
 
         returnedServices.Should().BeSameAs(services);
+        services.Count(d => d.ServiceType == typeof(ITenantTraceEnricher)).Should().Be(1);
 
-        var provider = services.BuildServiceProvider();
+        using var provider = services.BuildServiceProvider();
         var enricher1 = provider.GetService<ITenantTraceEnricher>();
         var enricher2 = provider.GetService<ITenantTraceEnricher>();
 
@@ -278,9 +286,9 @@ public sealed class OpenTelemetryTests
     public void TenantMetrics_Meter_Properties_ShouldBeCorrect()
     {
         TenantMetrics.MeterName.Should().Be("EricksonLopez.MultiTenancy");
-        TenantMetrics.MeterVersion.Should().Be("2.0.0");
+        TenantMetrics.MeterVersion.Should().Be("3.1.0");
         TenantMetrics.Meter.Name.Should().Be("EricksonLopez.MultiTenancy");
-        TenantMetrics.Meter.Version.Should().Be("2.0.0");
+        TenantMetrics.Meter.Version.Should().Be("3.1.0");
 
         TenantMetrics.ResolutionTotal.Name.Should().Be("tenant.resolution.total");
         TenantMetrics.ResolutionTotal.Unit.Should().Be("{resolutions}");
@@ -336,7 +344,7 @@ public sealed class OpenTelemetryTests
 
         listener.Start();
 
-        // 1. Without duration (durationMs = 0)
+        // 1. Sub-millisecond zero duration (durationMs = 0) MUST be recorded; negative duration (-1) skipped
         TenantMetrics.RecordResolutionSuccess("ClaimStrategy", TenantResolutionSource.JwtClaim, 0);
 
         measurements.Should().ContainSingle(m => m.Name == "tenant.resolution.total" && m.Value == 1);
@@ -345,6 +353,11 @@ public sealed class OpenTelemetryTests
         totalTags["tenant.source"].Should().Be("JwtClaim");
         totalTags["status"].Should().Be("success");
 
+        durationMeasurements.Should().ContainSingle(m => m.Name == "tenant.resolution.duration" && m.Value == 0.0);
+
+        measurements.Clear();
+        durationMeasurements.Clear();
+        TenantMetrics.RecordResolutionSuccess("ClaimStrategy", TenantResolutionSource.JwtClaim, -1);
         durationMeasurements.Should().BeEmpty();
 
         // 2. With positive duration (durationMs = 42.5)
@@ -399,7 +412,7 @@ public sealed class OpenTelemetryTests
 
         listener.Start();
 
-        // 1. Without duration (durationMs = 0)
+        // 1. Sub-millisecond zero duration (durationMs = 0) MUST be recorded; negative duration (-1) skipped
         TenantMetrics.RecordResolutionFailure("RouteStrategy", "Tenant.NotFound", 0);
 
         measurements.Should().HaveCount(2);
@@ -411,6 +424,11 @@ public sealed class OpenTelemetryTests
         totalTags["error.code"].Should().Be("Tenant.NotFound");
         totalTags["status"].Should().Be("failure");
 
+        durationMeasurements.Should().ContainSingle(m => m.Name == "tenant.resolution.duration" && m.Value == 0.0);
+
+        measurements.Clear();
+        durationMeasurements.Clear();
+        TenantMetrics.RecordResolutionFailure("RouteStrategy", "Tenant.NotFound", -1);
         durationMeasurements.Should().BeEmpty();
 
         // 2. With positive duration (durationMs = 18.2)
@@ -479,5 +497,97 @@ public sealed class OpenTelemetryTests
         TenantActivityTags.TenantIsActive.Should().Be(TenantActivitySource.Tags.TenantIsActive);
         TenantActivityTags.ResolutionStrategy.Should().Be(TenantActivitySource.Tags.ResolutionStrategy);
         TenantActivityTags.BaggageTenantId.Should().Be(TenantActivitySource.Baggage.TenantId);
+    }
+
+    [Fact]
+    public void MT_ADV_050_UntrustedIncomingW3CBaggage_NeverInfluencesTenantContextOrOverridesActivitySpanTags()
+    {
+        var spoofedAttackerId = TenantId.NewId();
+        var authenticatedTenantId = TenantId.NewId();
+
+        using var activity = new Activity("IngressRequest").Start();
+        // Simulate untrusted inbound W3C baggage header injected by external caller
+        activity.SetBaggage(TenantActivitySource.Baggage.TenantId, spoofedAttackerId.ToString());
+
+        // 1. Unresolved context must remain unresolved despite inbound W3C baggage
+        var unresolvedContext = new TestTenantContext();
+        var enricher = new TenantTraceEnricher();
+        enricher.Enrich(unresolvedContext);
+
+        unresolvedContext.IsResolved.Should().BeFalse();
+        activity.GetTagItem(TenantActivitySource.Tags.TenantId).Should().BeNull();
+
+        // 2. Resolved context must stamp authenticated TenantId on span tags, never reading spoofed baggage
+        var resolvedContext = new TenantContextBuilder()
+            .WithId(authenticatedTenantId)
+            .WithName("AuthenticatedTenant")
+            .WithSource(TenantResolutionSource.JwtClaim)
+            .BuildContext();
+
+        enricher.Enrich(resolvedContext);
+        activity.GetTagItem(TenantActivitySource.Tags.TenantId).Should().Be(authenticatedTenantId.ToString());
+        activity.GetTagItem(TenantActivitySource.Tags.TenantId).Should().NotBe(spoofedAttackerId.ToString());
+    }
+
+    [Fact]
+    public void MT_ADV_051_TenantMetrics_HighCardinalityBurst_NeverEmitsTenantIdOrTenantNameTags()
+    {
+        var observedTagKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var observedTagValues = new List<string>();
+
+        using var listener = new MeterListener();
+        listener.InstrumentPublished = (instrument, l) =>
+        {
+            if (instrument.Meter.Name == TenantMetrics.MeterName)
+            {
+                l.EnableMeasurementEvents(instrument);
+            }
+        };
+
+        listener.SetMeasurementEventCallback<long>((_, _, tags, _) =>
+        {
+            foreach (var tag in tags)
+            {
+                observedTagKeys.Add(tag.Key);
+                if (tag.Value is not null)
+                {
+                    observedTagValues.Add(tag.Value.ToString()!);
+                }
+            }
+        });
+
+        listener.SetMeasurementEventCallback<double>((_, _, tags, _) =>
+        {
+            foreach (var tag in tags)
+            {
+                observedTagKeys.Add(tag.Key);
+                if (tag.Value is not null)
+                {
+                    observedTagValues.Add(tag.Value.ToString()!);
+                }
+            }
+        });
+
+        listener.Start();
+
+        var sampleTenants = new List<TenantInfo>();
+        for (var i = 0; i < 50; i++)
+        {
+            var tenant = new TenantInfo(TenantId.NewId(), $"SecretTenantName_{i:D3}");
+            sampleTenants.Add(tenant);
+            TenantMetrics.RecordResolutionSuccess("ClaimStrategy", TenantResolutionSource.JwtClaim, 0.25);
+            TenantMetrics.RecordResolutionFailure("HeaderStrategy", "Tenant.NotFound", 0.15);
+            TenantMetrics.RecordResolutionConflict("ClaimStrategy", "HeaderStrategy");
+        }
+
+        observedTagKeys.Should().NotContain(TenantActivitySource.Tags.TenantId);
+        observedTagKeys.Should().NotContain(TenantActivitySource.Tags.TenantName);
+        observedTagKeys.Should().NotContain("tenant_id");
+
+        foreach (var tenant in sampleTenants)
+        {
+            observedTagValues.Should().NotContain(tenant.Id.ToString());
+            observedTagValues.Should().NotContain(tenant.Name);
+        }
     }
 }

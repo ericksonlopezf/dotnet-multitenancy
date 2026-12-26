@@ -38,9 +38,7 @@ public class OracleVpdExtensionsTests
     private static readonly Guid ExpectedGuid = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000007");
     private static readonly TenantId ExpectedTenantId = new TenantId(ExpectedGuid);
 
-    // ─────────────────────────────────────────────────────────
     // SetTenantVpdContextAsync
-    // ─────────────────────────────────────────────────────────
 
     [Fact]
     public async Task SetTenantVpdContextAsync_NullConnection_ThrowsArgumentNullException()
@@ -141,9 +139,7 @@ public class OracleVpdExtensionsTests
         connection.ClientId.Should().BeEmpty();
     }
 
-    // ─────────────────────────────────────────────────────────
     // ResetTenantVpdContextAsync
-    // ─────────────────────────────────────────────────────────
 
     [Fact]
     public async Task ResetTenantVpdContextAsync_NullConnection_ThrowsArgumentNullException()
@@ -182,9 +178,7 @@ public class OracleVpdExtensionsTests
         await act.Should().NotThrowAsync();
     }
 
-    // ─────────────────────────────────────────────────────────
     // BeginTenantTransactionAsync
-    // ─────────────────────────────────────────────────────────
 
     [Fact]
     public async Task BeginTenantTransactionAsync_NullConnection_ThrowsArgumentNullException()
@@ -306,6 +300,22 @@ public class OracleVpdExtensionsTests
         connection.ClientId.Should().BeEmpty();
         connection.Commands.Should().ContainSingle();
         connection.Commands.Single().CommandText.Should().Be("BEGIN DBMS_SESSION.CLEAR_IDENTIFIER; END;");
+    }
+
+    [Fact]
+    public async Task UnwrapTenantTransaction_NullWrappedAndUnwrapped_UnwrapsCorrectly()
+    {
+        DbTransaction nullTx = null!;
+        Action actNull = () => nullTx.UnwrapTenantTransaction();
+        actNull.Should().Throw<ArgumentNullException>().WithParameterName("transaction");
+
+        using var connection = new FakeDbConnection();
+        var context = CreateContext(ExpectedTenantId);
+        await using var wrappedTx = await connection.BeginTenantTransactionAsync(context);
+        var rawTx = connection.Transactions.Single();
+
+        wrappedTx.UnwrapTenantTransaction().Should().BeSameAs(rawTx);
+        rawTx.UnwrapTenantTransaction().Should().BeSameAs(rawTx);
     }
 
     private static ITenantContext CreateContext(TenantId id)

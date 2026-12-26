@@ -29,9 +29,20 @@ public sealed class MultiTenancyHealthCheck : IHealthCheck
         _options = options?.Value ?? new MultiTenancyHealthCheckOptions();
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Evaluates the availability of the registered <see cref="ITenantStore"/> and optional store probe.
+    /// </summary>
+    /// <param name="context">The health check execution context.</param>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests during the asynchronous operation.</param>
+    /// <returns>
+    /// A <see cref="Task{TResult}"/> representing the asynchronous health check operation.
+    /// The task result contains a <see cref="HealthCheckResult"/> reflecting healthy, degraded, or configured failure status.
+    /// </returns>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled before or during the check.</exception>
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         var data = _options.IncludeDiagnosticData
             ? new Dictionary<string, object>
             {
@@ -53,7 +64,6 @@ public sealed class MultiTenancyHealthCheck : IHealthCheck
         {
             try
             {
-                // Stryker disable once boolean : ConfigureAwait is not verifiable
                 var probeSuccess = await _options.StoreProbe(_tenantStore, cancellationToken).ConfigureAwait(false);
                 if (!probeSuccess)
                 {
@@ -62,11 +72,17 @@ public sealed class MultiTenancyHealthCheck : IHealthCheck
                         data: data);
                 }
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
                 return HealthCheckResult.Unhealthy(
-                    description: $"Tenant store probe threw an exception: {ex.Message}",
-                    exception: ex,
+                    description: _options.IncludeDiagnosticData
+                        ? $"Tenant store probe threw an exception: {ex.Message}"
+                        : "Tenant store probe threw an exception.",
+                    exception: _options.IncludeDiagnosticData ? ex : null,
                     data: data);
             }
         }

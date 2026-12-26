@@ -1,0 +1,2 @@
+#nullable enable
+static EricksonLopez.MultiTenancy.MySql.MySqlTenantExtensions.UnwrapTenantTransaction(this System.Data.Common.DbTransaction! transaction) -> System.Data.Common.DbTransaction!

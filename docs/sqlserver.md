@@ -1,7 +1,7 @@
 # Microsoft SQL Server Multi-Tenancy Guide — EricksonLopez.MultiTenancy
 
 > **Package:** `EricksonLopez.MultiTenancy.SqlServer`  
-> **Driver:** `Microsoft.Data.SqlClient`
+> **Driver:** `Microsoft.Data.SqlClient` (`net10.0` — `IsAotCompatible=false` due to upstream driver reflection)
 
 This guide explains how to implement tenant isolation in Microsoft SQL Server using `SESSION_CONTEXT` and native SQL Server Row-Level Security (RLS) security policies.
 
@@ -76,4 +76,4 @@ public class SqlServerInvoiceRepository
 
 ## 3. Connection Pooling Reset Invariant
 
-Because physical SQL connections are recycled by the ADO.NET connection pool, `SESSION_CONTEXT` must be explicitly cleared or overwritten. The `ITenantTransaction` wrapper guarantees that upon transaction disposal, `sp_set_session_context @key=N'tenant_id', @value=NULL` is executed, preventing context leakage to subsequent requests.
+Because physical SQL connections are recycled by the ADO.NET connection pool and SQL Server's `SESSION_CONTEXT` is connection-scoped (persisting across `ROLLBACK` unless explicitly cleared), `SESSION_CONTEXT` must be deterministically reset before returning the socket to the pool. The `TenantSessionTransaction` wrapper returned by `BeginTenantTransactionAsync` guarantees that upon transaction disposal, `sp_set_session_context @key=N'tenant_id', @value=NULL` is executed — and if resetting fails, the underlying `DbConnection` is immediately severed and closed so tainted state never re-enters the connection pool.

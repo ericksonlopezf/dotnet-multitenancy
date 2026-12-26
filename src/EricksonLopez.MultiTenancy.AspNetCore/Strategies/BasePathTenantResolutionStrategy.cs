@@ -14,6 +14,8 @@ namespace EricksonLopez.MultiTenancy.AspNetCore.Strategies;
 /// </summary>
 public sealed class BasePathTenantResolutionStrategy : ITenantResolutionStrategy
 {
+    private const string _resolvedTenantItemsKey = "__TenantResolution_ResolvedTenant";
+
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly IServiceProvider? _serviceProvider;
     private readonly int _segmentIndex;
@@ -30,8 +32,8 @@ public sealed class BasePathTenantResolutionStrategy : ITenantResolutionStrategy
     /// <param name="httpContextAccessor">The HTTP context accessor.</param>
     /// <param name="serviceProvider">The optional service provider used to resolve the tenant lookup store.</param>
     /// <param name="segmentIndex">The zero-based path segment index containing the tenant identifier.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="httpContextAccessor"/> is <see langword="null"/></exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="segmentIndex"/> is less than zero</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="httpContextAccessor"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="segmentIndex"/> is less than zero.</exception>
     public BasePathTenantResolutionStrategy(
         IHttpContextAccessor httpContextAccessor,
         IServiceProvider? serviceProvider = null,
@@ -44,90 +46,107 @@ public sealed class BasePathTenantResolutionStrategy : ITenantResolutionStrategy
 
     /// <inheritdoc />
     [SuppressMessage("Major Code Smell", "S3776:Cognitive Complexity of methods should not be too high", Justification = "Hierarchical fallback resolution logic inherently involves sequential fallback branches.")]
-    public async ValueTask<Result<TenantId>> ResolveTenantIdAsync(CancellationToken cancellationToken = default)
+    public ValueTask<Result<TenantId>> ResolveTenantIdAsync(CancellationToken cancellationToken = default)
     {
         var context = _httpContextAccessor.HttpContext;
         if (context is not null)
         {
             var path = context.Request.Path.Value;
-            if (!string.IsNullOrWhiteSpace(path) && TryGetPathSegment(path, _segmentIndex, out var identifier))
+            if (!string.IsNullOrWhiteSpace(path) && TryGetPathSegmentSpan(path.AsSpan(), _segmentIndex, out var segmentSpan))
             {
-                var tenantStore = _serviceProvider?.GetService<ITenantStore>();
-                if (tenantStore is ITenantLookupStore lookupStore)
+                var lookupStore = context.RequestServices?.GetService<ITenantLookupStore>()
+                    ?? _serviceProvider?.GetService<ITenantLookupStore>();
+                var tenantStore = context.RequestServices?.GetService<ITenantStore>()
+                    ?? _serviceProvider?.GetService<ITenantStore>();
+
+                if (lookupStore is null && tenantStore is ITenantLookupStore storeAsLookup)
                 {
-                    // Stryker disable once boolean : ConfigureAwait is not verifiable
-                    var result = await lookupStore.GetTenantByIdentifierAsync(identifier, cancellationToken).ConfigureAwait(false);
-                    if (result.IsSuccess)
-                    {
-                        return Result<TenantId>.Success(result.Value.Id);
-                    }
-                }
-                else if (tenantStore is not null)
-                {
-                    if (TenantId.TryCreate(identifier, out var tenantId))
-                    {
-                        // Stryker disable once boolean : ConfigureAwait is not verifiable
-                        var result = await tenantStore.GetTenantAsync(tenantId, cancellationToken).ConfigureAwait(false);
-                        if (result.IsSuccess)
-                        {
-                            return Result<TenantId>.Success(tenantId);
-                        }
-                    }
-                }
-                else
-                {
-                    if (TenantId.TryCreate(identifier, out var tenantId))
-                    {
-                        return Result<TenantId>.Success(tenantId);
-                    }
+                    lookupStore = storeAsLookup;
                 }
 
-                if (!string.IsNullOrWhiteSpace(identifier))
+                if (lookupStore is null && tenantStore is null)
                 {
-                    return Result<TenantId>.Failure(TenantErrors.InvalidId(identifier));
+                    if (TenantId.TryCreate(segmentSpan, out var directTenantId))
+                    {
+                        return ValueTask.FromResult(Result<TenantId>.Success(directTenantId));
+                    }
+
+                    return ValueTask.FromResult(Result<TenantId>.Failure(TenantErrors.InvalidId(segmentSpan.ToString())));
                 }
+
+                return ResolveWithStoreAsync(context, segmentSpan.ToString(), lookupStore, tenantStore, cancellationToken);
             }
         }
 
-        return Result<TenantId>.Failure(TenantErrors.StrategyFailed(StrategyName, $"Base path segment at index {_segmentIndex} is missing or invalid."));
+        return ValueTask.FromResult(Result<TenantId>.Failure(TenantErrors.StrategyFailed(StrategyName, $"Base path segment at index {_segmentIndex} is missing or invalid.")));
     }
 
-    private static bool TryGetPathSegment(string path, int targetIndex, out string segment)
+    private static async ValueTask<Result<TenantId>> ResolveWithStoreAsync(
+        HttpContext context,
+        string identifier,
+        ITenantLookupStore? lookupStore,
+        ITenantStore? tenantStore,
+        CancellationToken cancellationToken)
     {
-        ReadOnlySpan<char> span = path.AsSpan();
-        int currentIndex = 0;
+        if (lookupStore is not null)
+        {
+            var result = await lookupStore.GetTenantByIdentifierAsync(identifier, cancellationToken).ConfigureAwait(false);
+            if (result.IsSuccess)
+            {
+                context.Items[_resolvedTenantItemsKey] = result.Value;
+                return Result<TenantId>.Success(result.Value.Id);
+            }
+        }
+        else if (tenantStore is not null && TenantId.TryCreate(identifier.AsSpan(), out var tenantId))
+        {
+            var result = await tenantStore.GetTenantAsync(tenantId, cancellationToken).ConfigureAwait(false);
+            if (result.IsSuccess)
+            {
+                context.Items[_resolvedTenantItemsKey] = result.Value;
+                return Result<TenantId>.Success(tenantId);
+            }
+        }
+
+        return Result<TenantId>.Failure(TenantErrors.InvalidId(identifier));
+    }
+
+    private static bool TryGetPathSegmentSpan(ReadOnlySpan<char> span, int targetIndex, out ReadOnlySpan<char> segment)
+    {
+        segment = default;
+        var found = false;
+        var currentIndex = 0;
 
         while (!span.IsEmpty)
         {
             while (!span.IsEmpty && span[0] == '/')
             {
-                span = span.Slice(1);
+                span = span[1..];
             }
 
-            // Stryker disable once statement, block : Loop termination
             if (span.IsEmpty)
             {
                 break;
             }
 
-            int slashIndex = span.IndexOf('/');
-            // Stryker disable once equality : Positive slice index
-            ReadOnlySpan<char> currentSegment = slashIndex >= 0 ? span.Slice(0, slashIndex) : span;
+            var slashIndex = span.IndexOf('/');
+            var currentSegment = slashIndex >= 0 ? span[..slashIndex] : span;
+
+            if (currentSegment.SequenceEqual(".".AsSpan()) || currentSegment.SequenceEqual("..".AsSpan()))
+            {
+                segment = default;
+                return false;
+            }
 
             if (currentIndex == targetIndex)
             {
-                segment = currentSegment.ToString();
-                return true;
+                segment = currentSegment;
+                found = true;
             }
 
             currentIndex++;
-            // Stryker disable once equality : Positive slice index
-            span = slashIndex >= 0 ? span.Slice(slashIndex + 1) : default;
+            span = slashIndex >= 0 ? span[(slashIndex + 1)..] : default;
         }
 
-        // Stryker disable string, boolean : Fallback empty string and return false
-        segment = string.Empty;
-        return false;
-        // Stryker restore string, boolean
+        return found && !segment.IsWhiteSpace();
     }
 }

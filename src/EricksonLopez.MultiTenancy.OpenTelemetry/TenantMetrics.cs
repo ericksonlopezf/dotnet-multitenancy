@@ -1,6 +1,5 @@
 // Copyright © Erickson Lopez. MIT License.
-using System;
-using System.Collections.Generic;
+using System.Diagnostics;
 using System.Diagnostics.Metrics;
 
 namespace EricksonLopez.MultiTenancy.OpenTelemetry;
@@ -21,7 +20,7 @@ public static class TenantMetrics
     /// <summary>
     /// Specifies the canonical version string of the <see cref="Meter"/> instance.
     /// </summary>
-    public const string MeterVersion = "2.0.0";
+    public const string MeterVersion = "3.1.0";
 
     /// <summary>
     /// Gets the canonical <see cref="Meter"/> instance for multi-tenancy telemetry instrumentation.
@@ -61,47 +60,47 @@ public static class TenantMetrics
         description: "Duration of tenant resolution in milliseconds.");
 
     /// <summary>
-    /// Records a successful tenant resolution metric.
+    /// Records a successful tenant resolution metric using bounded-cardinality tags.
     /// </summary>
     /// <param name="strategyName">The strategy that successfully resolved the tenant.</param>
     /// <param name="source">The resolution source enum value.</param>
-    /// <param name="durationMs">The resolution duration in milliseconds.</param>
+    /// <param name="durationMs">The resolution duration in milliseconds (recorded when greater than or equal to zero).</param>
     public static void RecordResolutionSuccess(string strategyName, TenantResolutionSource source, double durationMs = 0)
     {
-        var tags = new KeyValuePair<string, object?>[]
+        var tags = new TagList
         {
-            new("tenant.strategy", strategyName),
-            new("tenant.source", source.ToString()),
-            new("status", "success")
+            { "tenant.strategy", strategyName },
+            { "tenant.source", source.ToString() },
+            { "status", "success" }
         };
 
-        ResolutionTotal.Add(1, tags);
-        if (durationMs > 0)
+        ResolutionTotal.Add(1, in tags);
+        if (durationMs >= 0)
         {
-            ResolutionDuration.Record(durationMs, tags);
+            ResolutionDuration.Record(durationMs, in tags);
         }
     }
 
     /// <summary>
-    /// Records a failed tenant resolution metric.
+    /// Records a failed tenant resolution metric using bounded-cardinality tags.
     /// </summary>
     /// <param name="strategyName">The strategy that failed.</param>
     /// <param name="errorCode">The error code identifying the failure.</param>
-    /// <param name="durationMs">The resolution duration in milliseconds.</param>
+    /// <param name="durationMs">The resolution duration in milliseconds (recorded when greater than or equal to zero).</param>
     public static void RecordResolutionFailure(string strategyName, string errorCode, double durationMs = 0)
     {
-        var tags = new KeyValuePair<string, object?>[]
+        var tags = new TagList
         {
-            new("tenant.strategy", strategyName),
-            new("error.code", errorCode),
-            new("status", "failure")
+            { "tenant.strategy", strategyName },
+            { "error.code", errorCode },
+            { "status", "failure" }
         };
 
-        ResolutionTotal.Add(1, tags);
-        ResolutionFailures.Add(1, tags);
-        if (durationMs > 0)
+        ResolutionTotal.Add(1, in tags);
+        ResolutionFailures.Add(1, in tags);
+        if (durationMs >= 0)
         {
-            ResolutionDuration.Record(durationMs, tags);
+            ResolutionDuration.Record(durationMs, in tags);
         }
     }
 
@@ -112,12 +111,12 @@ public static class TenantMetrics
     /// <param name="secondStrategy">The name of the second strategy that resolved a conflicting ID.</param>
     public static void RecordResolutionConflict(string firstStrategy, string secondStrategy)
     {
-        var tags = new KeyValuePair<string, object?>[]
+        var tags = new TagList
         {
-            new("tenant.strategy.first", firstStrategy),
-            new("tenant.strategy.second", secondStrategy)
+            { "tenant.strategy.first", firstStrategy },
+            { "tenant.strategy.second", secondStrategy }
         };
 
-        ResolutionConflicts.Add(1, tags);
+        ResolutionConflicts.Add(1, in tags);
     }
 }

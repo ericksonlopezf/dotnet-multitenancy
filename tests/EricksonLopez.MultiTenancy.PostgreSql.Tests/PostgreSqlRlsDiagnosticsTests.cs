@@ -1,5 +1,6 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using EricksonLopez.MultiTenancy.PostgreSql;
@@ -10,6 +11,10 @@ namespace EricksonLopez.MultiTenancy.UnitTests;
 
 public class PostgreSqlRlsDiagnosticsTests
 {
+    private static readonly string[] DiagnosticsColumns = ["TableName", "HasRlsEnabled", "HasForceRlsEnabled"];
+    private static readonly object?[][] ValidRlsRows = [["invoices", true, true]];
+    private static readonly object?[][] MissingForceRlsRows = [["invoices", true, false]];
+
     [Fact]
     public async Task ValidateRlsPoliciesAsync_NullConnection_ThrowsArgumentNullException()
     {
@@ -33,9 +38,7 @@ public class PostgreSqlRlsDiagnosticsTests
     {
         var connection = new FakeDbConnection
         {
-            DataReaderFactory = _ => new FakeDbDataReader(
-                new[] { "TableName", "HasRlsEnabled", "HasForceRlsEnabled" },
-                new[] { new object?[] { "invoices", true, true } })
+            DataReaderFactory = _ => new FakeDbDataReader(DiagnosticsColumns, ValidRlsRows)
         };
 
         var act = () => PostgreSqlRlsDiagnostics.ValidateRlsPoliciesAsync(connection);
@@ -51,9 +54,7 @@ public class PostgreSqlRlsDiagnosticsTests
     {
         var connection = new FakeDbConnection
         {
-            DataReaderFactory = _ => new FakeDbDataReader(
-                new[] { "TableName", "HasRlsEnabled", "HasForceRlsEnabled" },
-                new[] { new object?[] { "invoices", true, true } })
+            DataReaderFactory = _ => new FakeDbDataReader(DiagnosticsColumns, ValidRlsRows)
         };
         connection.Open();
 
@@ -67,9 +68,7 @@ public class PostgreSqlRlsDiagnosticsTests
     {
         var connection = new FakeDbConnection
         {
-            DataReaderFactory = _ => new FakeDbDataReader(
-                new[] { "TableName", "HasRlsEnabled", "HasForceRlsEnabled" },
-                new[] { new object?[] { "invoices", true, false } })
+            DataReaderFactory = _ => new FakeDbDataReader(DiagnosticsColumns, MissingForceRlsRows)
         };
 
         var act = () => PostgreSqlRlsDiagnostics.ValidateRlsPoliciesAsync(connection);

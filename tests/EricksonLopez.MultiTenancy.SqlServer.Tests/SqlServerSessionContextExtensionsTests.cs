@@ -18,9 +18,7 @@ public class SqlServerSessionContextExtensionsTests
     private static readonly Guid ExpectedGuid = Guid.Parse("cccccccc-0000-0000-0000-000000000003");
     private static readonly TenantId ExpectedTenantId = new TenantId(ExpectedGuid);
 
-    // ─────────────────────────────────────────────────────────
     // SetTenantSessionContextAsync
-    // ─────────────────────────────────────────────────────────
 
     [Fact]
     public async Task SetTenantSessionContextAsync_NullConnection_ThrowsArgumentNullException()
@@ -114,9 +112,7 @@ public class SqlServerSessionContextExtensionsTests
         cmd.Transaction.Should().BeSameAs(transaction);
     }
 
-    // ─────────────────────────────────────────────────────────
     // ResetTenantSessionContextAsync
-    // ─────────────────────────────────────────────────────────
 
     [Fact]
     public async Task ResetTenantSessionContextAsync_NullConnection_ThrowsArgumentNullException()
@@ -147,9 +143,7 @@ public class SqlServerSessionContextExtensionsTests
         cmd.Parameters["Key"].Value.Should().Be("ResetKey");
     }
 
-    // ─────────────────────────────────────────────────────────
     // BeginTenantTransactionAsync
-    // ─────────────────────────────────────────────────────────
 
     [Fact]
     public async Task BeginTenantTransactionAsync_NullConnection_ThrowsArgumentNullException()
@@ -287,6 +281,43 @@ public class SqlServerSessionContextExtensionsTests
 
         var act = () => connection.BeginTenantTransactionAsync(context);
         await act.Should().ThrowAsync<TenantNotFoundException>();
+    }
+
+    [Fact]
+    public async Task UnwrapTenantTransaction_NullWrappedUnwrappedAndConcreteSqlCommand_UnwrapsCorrectly()
+    {
+        DbTransaction nullTx = null!;
+        Action actNull = () => nullTx.UnwrapTenantTransaction();
+        actNull.Should().Throw<ArgumentNullException>().WithParameterName("transaction");
+
+        using var connection = new FakeDbConnection();
+        var context = CreateContext(ExpectedTenantId);
+        await using var wrappedTx = await connection.BeginTenantTransactionAsync(context);
+        var rawTx = connection.Transactions.Single();
+
+        wrappedTx.UnwrapTenantTransaction().Should().BeSameAs(rawTx);
+        rawTx.UnwrapTenantTransaction().Should().BeSameAs(rawTx);
+
+        using var probeConn = new SqlCommandProbeConnection();
+        probeConn.Open();
+        await using var probeWrappedTx = await ((DbConnection)probeConn).BeginTransactionAsync();
+        using var sessionWrapper = new TenantSessionTransaction(
+            probeWrappedTx,
+            probeConn,
+            _ => Task.CompletedTask,
+            _ => { });
+        probeConn.SwitchToConcreteSqlCommand = true;
+        Func<Task> actConcrete = () => probeConn.SetTenantSessionContextAsync(sessionWrapper, context);
+        (await actConcrete.Should().ThrowAsync<InvalidCastException>())
+            .WithMessage("*FakeDbTransaction*");
+    }
+
+    private sealed class SqlCommandProbeConnection : FakeDbConnection
+    {
+        public bool SwitchToConcreteSqlCommand { get; set; }
+
+        protected override DbCommand CreateDbCommand() =>
+            SwitchToConcreteSqlCommand ? new Microsoft.Data.SqlClient.SqlCommand() : base.CreateDbCommand();
     }
 
     private sealed class ThrowingRollbackConnection : FakeDbConnection

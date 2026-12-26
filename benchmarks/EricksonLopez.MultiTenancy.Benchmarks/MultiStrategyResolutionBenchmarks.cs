@@ -5,16 +5,16 @@ using System.Security.Claims;
 using System.Threading.Tasks;
 using BenchmarkDotNet.Attributes;
 using EricksonLopez.MultiTenancy;
+using EricksonLopez.MultiTenancy.AspNetCore;
+using EricksonLopez.MultiTenancy.AspNetCore.Options;
 using EricksonLopez.MultiTenancy.AspNetCore.Strategies;
 using EricksonLopez.Result;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace EricksonLopez.MultiTenancy.Benchmarks;
 
-/// <summary>
-/// Benchmarks measuring the performance and allocation profile of multi-strategy tenant resolution chains,
-/// comparing single-strategy resolution against multi-source fallback chains and fail-closed conflict detection.
-/// </summary>
 [MemoryDiagnoser]
 [ShortRunJob]
 public class MultiStrategyResolutionBenchmarks
@@ -26,14 +26,21 @@ public class MultiStrategyResolutionBenchmarks
     private BasePathTenantResolutionStrategy _basePathStrategy = null!;
     private DelegateTenantResolutionStrategy _delegateStrategy = null!;
     private List<ITenantResolutionStrategy> _multiStrategyList = null!;
+    private InMemoryTenantStore _tenantStore = null!;
+    private TenantResolutionMiddleware _sequentialMiddleware = null!;
+    private TenantResolutionMiddleware _conflictDetectionMiddleware = null!;
     private Guid _tenantGuid;
     private string _tenantGuidString = null!;
 
+    /// <summary>
+    /// Initializes HTTP contexts, security claims, resolution strategies, tenant store, and real middleware instances.
+    /// </summary>
     [GlobalSetup]
     public void Setup()
     {
         _tenantGuid = Guid.NewGuid();
         _tenantGuidString = _tenantGuid.ToString();
+        var tenantId = TenantId.Create(_tenantGuid);
 
         _httpContext = new DefaultHttpContext();
         _httpContext.Request.Headers["X-Tenant-ID"] = _tenantGuidString;
@@ -48,7 +55,7 @@ public class MultiStrategyResolutionBenchmarks
         _headerStrategy = new HeaderTenantResolutionStrategy(_accessor, "X-Tenant-ID");
         _claimStrategy = new ClaimTenantResolutionStrategy(_accessor, "tenant_id");
         _basePathStrategy = new BasePathTenantResolutionStrategy(_accessor);
-        _delegateStrategy = new DelegateTenantResolutionStrategy(_ => ValueTask.FromResult(Result<TenantId>.Success(TenantId.Create(_tenantGuid))));
+        _delegateStrategy = new DelegateTenantResolutionStrategy(_ => ValueTask.FromResult(Result<TenantId>.Success(tenantId)));
 
         _multiStrategyList = new List<ITenantResolutionStrategy>
         {
@@ -57,65 +64,70 @@ public class MultiStrategyResolutionBenchmarks
             _basePathStrategy,
             _delegateStrategy
         };
+
+        _tenantStore = new InMemoryTenantStore(new[]
+        {
+            new TenantInfo(tenantId, "benchmark-tenant")
+        });
+
+        _sequentialMiddleware = new TenantResolutionMiddleware(
+            static _ => Task.CompletedTask,
+            NullLogger<TenantResolutionMiddleware>.Instance,
+            Options.Create(new TenantResolutionMiddlewareOptions
+            {
+                WriteProblemDetailsOnConflict = false
+            }));
+
+        _conflictDetectionMiddleware = new TenantResolutionMiddleware(
+            static _ => Task.CompletedTask,
+            NullLogger<TenantResolutionMiddleware>.Instance,
+            Options.Create(new TenantResolutionMiddlewareOptions
+            {
+                WriteProblemDetailsOnConflict = true
+            }));
     }
 
+    /// <summary>
+    /// Executes tenant resolution from HTTP request headers.
+    /// </summary>
+    /// <returns>A value task containing the resolved tenant identifier result.</returns>
     [Benchmark(Baseline = true)]
-    public async ValueTask<Result<TenantId>> SingleStrategy_Header_Resolve()
+    public ValueTask<Result<TenantId>> SingleStrategy_Header_Resolve()
     {
-        return await _headerStrategy.ResolveTenantIdAsync();
+        return _headerStrategy.ResolveTenantIdAsync();
+    }
+
+    /// <summary>
+    /// Executes tenant resolution from user claims identity.
+    /// </summary>
+    /// <returns>A value task containing the resolved tenant identifier result.</returns>
+    [Benchmark]
+    public ValueTask<Result<TenantId>> SingleStrategy_Claim_Resolve()
+    {
+        return _claimStrategy.ResolveTenantIdAsync();
+    }
+
+    /// <summary>
+    /// Executes tenant resolution from request URL base path.
+    /// </summary>
+    /// <returns>A value task containing the resolved tenant identifier result.</returns>
+    [Benchmark]
+    public ValueTask<Result<TenantId>> SingleStrategy_BasePath_Resolve()
+    {
+        return _basePathStrategy.ResolveTenantIdAsync();
     }
 
     [Benchmark]
-    public async ValueTask<Result<TenantId>> SingleStrategy_Claim_Resolve()
+    public Task MultiStrategy_Sequential_Fallback()
     {
-        return await _claimStrategy.ResolveTenantIdAsync();
+        var scopedAccessor = new ScopedTenantContextAccessor();
+        return _sequentialMiddleware.InvokeAsync(_httpContext, _multiStrategyList, _tenantStore, scopedAccessor);
     }
 
     [Benchmark]
-    public async ValueTask<Result<TenantId>> SingleStrategy_BasePath_Resolve()
+    public Task MultiStrategy_FailClosed_ConflictDetection()
     {
-        return await _basePathStrategy.ResolveTenantIdAsync();
-    }
-
-    [Benchmark]
-    public async ValueTask<Result<TenantId>> MultiStrategy_Sequential_Fallback()
-    {
-        for (int i = 0; i < _multiStrategyList.Count; i++)
-        {
-            var result = await _multiStrategyList[i].ResolveTenantIdAsync();
-            if (result.IsSuccess)
-            {
-                return result;
-            }
-        }
-
-        return Result<TenantId>.Failure(TenantErrors.NotFound(TenantId.Empty));
-    }
-
-    [Benchmark]
-    public async ValueTask<Result<TenantId>> MultiStrategy_FailClosed_ConflictDetection()
-    {
-        TenantId? firstResolved = null;
-        for (int i = 0; i < _multiStrategyList.Count; i++)
-        {
-            var result = await _multiStrategyList[i].ResolveTenantIdAsync();
-            if (result.IsSuccess)
-            {
-                if (firstResolved is null)
-                {
-                    firstResolved = result.Value;
-                }
-                else if (firstResolved.Value != result.Value)
-                {
-                    return Result<TenantId>.Failure(TenantErrors.StrategyFailed(
-                        "MultiStrategy",
-                        "Multiple strategies resolved conflicting tenant identities."));
-                }
-            }
-        }
-
-        return firstResolved is not null
-            ? Result<TenantId>.Success(firstResolved.Value)
-            : Result<TenantId>.Failure(TenantErrors.NotFound(TenantId.Empty));
+        var scopedAccessor = new ScopedTenantContextAccessor();
+        return _conflictDetectionMiddleware.InvokeAsync(_httpContext, _multiStrategyList, _tenantStore, scopedAccessor);
     }
 }

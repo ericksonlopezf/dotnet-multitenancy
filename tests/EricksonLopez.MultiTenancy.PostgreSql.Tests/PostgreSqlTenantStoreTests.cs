@@ -12,8 +12,8 @@ using EricksonLopez.MultiTenancy.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
-using Opt = Microsoft.Extensions.Options.Options;
 using Xunit;
+using Opt = Microsoft.Extensions.Options.Options;
 
 namespace EricksonLopez.MultiTenancy.UnitTests;
 
@@ -52,9 +52,7 @@ public class PostgreSqlTenantStoreTests
     private static readonly string[] DefaultColumns = new[] { "id", "name", "connection_string", "is_active", "properties" };
     private static readonly string[] CustomColumns = new[] { "tenant_pk", "tenant_alias", "db_uri", "enabled", "metadata" };
 
-    // ==========================================
     // Constructor & Guard Tests
-    // ==========================================
 
     [Fact]
     public void Constructor_NullOptions_ThrowsArgumentNullException()
@@ -115,9 +113,7 @@ public class PostgreSqlTenantStoreTests
         storeNonGen.Should().NotBeNull();
     }
 
-    // ==========================================
     // GetTenantAsync Tests
-    // ==========================================
 
     [Fact]
     public async Task GetTenantAsync_EmptyTenantId_ReturnsFailure()
@@ -277,9 +273,7 @@ public class PostgreSqlTenantStoreTests
         result.Value.Name.Should().Be("OVERRIDDEN_CustomMapped");
     }
 
-    // ==========================================
     // Generic Custom TTenant Mapping Tests
-    // ==========================================
 
     [Fact]
     public async Task GetTenantAsync_GenericCustomTenant_MapsAllProperties()
@@ -355,7 +349,7 @@ public class PostgreSqlTenantStoreTests
     }
 
     [Fact]
-    public async Task GetTenantAsync_InvalidJsonProperties_DefaultsPropertiesToNull()
+    public async Task GetTenantAsync_InvalidJsonProperties_FailsClosedWithDatabaseError()
     {
         var conn = new FakeDbConnection
         {
@@ -373,8 +367,8 @@ public class PostgreSqlTenantStoreTests
 
         var result = await store.GetTenantAsync(ExpectedTenantId);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Properties.Should().BeEmpty();
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("PostgreSqlStore.DatabaseError");
     }
 
     [Fact]
@@ -425,9 +419,7 @@ public class PostgreSqlTenantStoreTests
         result.Value.Properties.Should().BeEmpty();
     }
 
-    // ==========================================
     // GetTenantByIdentifierAsync Tests
-    // ==========================================
 
     [Fact]
     public async Task GetTenantByIdentifierAsync_EmptyIdentifier_ReturnsFailure()
@@ -467,7 +459,7 @@ public class PostgreSqlTenantStoreTests
         result.Value.Name.Should().Be("tenant-slug");
 
         var cmd = conn.Commands.Single();
-        cmd.CommandText.Should().Be("SELECT \"id\", \"name\", \"connection_string\", \"is_active\", \"properties\" FROM \"public\".\"tenants\" WHERE LOWER(\"name\") = LOWER(@Identifier) LIMIT 1;");
+        cmd.CommandText.Should().Be("SELECT \"id\", \"name\", \"connection_string\", \"is_active\", \"properties\" FROM \"public\".\"tenants\" WHERE LOWER(\"name\") = LOWER(@Identifier) LIMIT 2;");
         cmd.Parameters["Identifier"].Value.Should().Be("tenant-slug");
     }
 
@@ -489,7 +481,7 @@ public class PostgreSqlTenantStoreTests
         result.Value.Id.Should().Be(ExpectedTenantId);
 
         var cmd = conn.Commands.Single();
-        cmd.CommandText.Should().Be("SELECT \"id\", \"name\", \"connection_string\", \"is_active\", \"properties\" FROM \"public\".\"tenants\" WHERE LOWER(\"name\") = LOWER(@Identifier) OR \"id\" = @ParsedId LIMIT 1;");
+        cmd.CommandText.Should().Be("SELECT \"id\", \"name\", \"connection_string\", \"is_active\", \"properties\" FROM \"public\".\"tenants\" WHERE LOWER(\"name\") = LOWER(@Identifier) OR \"id\" = @ParsedId ORDER BY CASE WHEN \"id\" = @ParsedId THEN 0 ELSE 1 END LIMIT 2;");
         cmd.Parameters["Identifier"].Value.Should().Be(ExpectedGuid.ToString());
         cmd.Parameters["ParsedId"].Value.Should().Be(ExpectedGuid);
     }
@@ -560,9 +552,7 @@ public class PostgreSqlTenantStoreTests
         result.Error.Code.Should().Be("PostgreSqlStore.DatabaseError");
     }
 
-    // ==========================================
     // Explicit Interface Implementation Tests
-    // ==========================================
 
     [Fact]
     public async Task ExplicitInterface_ITenantStore_GetTenantAsync_SuccessAndFailure()
@@ -623,9 +613,7 @@ public class PostgreSqlTenantStoreTests
         failureResult.Error.Code.Should().Be("Tenant.NotFound");
     }
 
-    // ==========================================
     // Schema, Table & SQL Escaping Tests
-    // ==========================================
 
     [Fact]
     public async Task CustomSchemaAndTable_GeneratesExpectedQuery()
@@ -686,7 +674,7 @@ public class PostgreSqlTenantStoreTests
 
         var identResult = await store.GetTenantByIdentifierAsync("NoSchemaTenant");
         identResult.IsSuccess.Should().BeTrue();
-        conn.Commands.Last().CommandText.Should().Be("SELECT \"id\", \"name\", \"connection_string\", \"is_active\", \"properties\" FROM \"tenants_table\" WHERE LOWER(\"name\") = LOWER(@Identifier) LIMIT 1;");
+        conn.Commands.Last().CommandText.Should().Be("SELECT \"id\", \"name\", \"connection_string\", \"is_active\", \"properties\" FROM \"tenants_table\" WHERE LOWER(\"name\") = LOWER(@Identifier) LIMIT 2;");
     }
 
     [Fact]
@@ -774,9 +762,7 @@ public class PostgreSqlTenantStoreTests
         conn.Commands.Single().CommandText.Should().Be("SELECT id, name, connection_string, is_active, properties FROM custom_tenants_view WHERE name = @Identifier;");
     }
 
-    // ==========================================
     // Connection Creation Tests
-    // ==========================================
 
     [Fact]
     public async Task CreateConnectionAsync_OpenConnection_DoesNotCallOpenAgain()
@@ -793,7 +779,7 @@ public class PostgreSqlTenantStoreTests
     }
 
     [Fact]
-    public async Task CreateConnectionAsync_ClosedConnection_OpensConnection()
+    public async Task CreateConnectionAsync_ClosedConnection_OpensExecutesAndDisposesOwnedConnection()
     {
         var conn = new FakeDbConnection(); // Closed
 
@@ -802,7 +788,8 @@ public class PostgreSqlTenantStoreTests
         var result = await store.GetTenantAsync(ExpectedTenantId);
 
         result.IsFailure.Should().BeTrue(); // not found
-        conn.State.Should().Be(ConnectionState.Open);
+        conn.Commands.Should().ContainSingle();
+        conn.State.Should().Be(ConnectionState.Closed);
     }
 
     [Fact]
@@ -837,9 +824,7 @@ public class PostgreSqlTenantStoreTests
         result.Error.Code.Should().Be("PostgreSqlStore.DatabaseError");
     }
 
-    // ==========================================
     // Companion Non-Generic Class Tests
-    // ==========================================
 
     [Fact]
     public void NonGenericCompanionClass_InstantiatesWithDifferentConstructors()
@@ -857,9 +842,7 @@ public class PostgreSqlTenantStoreTests
         store4.Should().NotBeNull();
     }
 
-    // ==========================================
     // Dependency Injection Extension Tests
-    // ==========================================
 
     [Fact]
     public void AddPostgreSqlTenantStore_RegistersServicesCorrectly()
@@ -973,9 +956,7 @@ public class PostgreSqlTenantStoreTests
         act10.Should().Throw<ArgumentNullException>();
     }
 
-    // ==========================================
     // EscapeIdentifier Boundary & Edge Case Tests
-    // ==========================================
 
     [Theory]
     [InlineData("simple", "\"simple\"")]

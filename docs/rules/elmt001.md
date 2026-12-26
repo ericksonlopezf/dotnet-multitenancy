@@ -1,54 +1,56 @@
-# ELMT001: Do Not Store Tenant Context in Static Fields
+# ELMT001: Do Not Store Tenant Context in Static Fields or Properties
 
 | Property | Value |
 |---|---|
 | **Rule ID** | `ELMT001` |
-| **Category** | `Safety` |
+| **Category** | `MultiTenancy.Safety` |
 | **Severity** | `Warning` |
 | **Enabled by Default** | `true` |
-| **Applies to** | Static fields storing `ITenantContext`, `ITenantContextAccessor`, or concrete context implementations |
+| **CodeFix Available** | `true` (`Remove 'static' modifier`) |
+| **Applies to** | `static` fields and `static` properties storing `ITenantContext`, `ITenantContext<T>`, `ITenantContextAccessor`, `ITenantInfo`, `IMultiPlaneContext`, `ICompanyContext`, `IBranchContext`, `IOrganizationContext`, or custom implementations |
 
 ---
 
-## 🎯 Rule Description
+## Rule Description
 
-In multi-tenant cloud applications, tenant resolution is strictly scoped to the active execution context (e.g., HTTP request scope, message bus consumer scope, background job scope). `ITenantContext` and `ITenantContextAccessor` are scoped abstractions designed to represent the tenant of the current processing scope.
+In multi-tenant applications, tenant and execution-plane contexts are strictly scoped to a single HTTP request, SignalR hub invocation, or isolated background job scope.
 
-Declaring a `static` field that references an `ITenantContext` or `ITenantContextAccessor` instance causes concurrent request threads and asynchronous tasks to share and overwrite ambient tenant state across disparate tenant boundaries. This creates catastrophic cross-tenant data contamination and silent security breaches.
+Declaring a `static` field or `static` property holding `ITenantContext`, `ITenantContextAccessor`, `ITenantInfo`, `IMultiPlaneContext`, `ICompanyContext`, `IBranchContext`, `IOrganizationContext` (or any concrete/custom type implementing those contracts) shares mutable or request-bound tenant state across all concurrent threads in the process, causing severe cross-tenant data leakage.
 
-`ELMT001` is emitted at compile time whenever a static field is declared with any type referencing tenant context.
+*(Note: Immutable compile-time/startup `static readonly TenantId` seed identifiers and built-in empty sentinels such as `TenantContext.Empty` and `MultiPlaneExecutionContext.Empty`, as well as thread-safe registries keyed by `TenantId` or `ITenantStore<TTenant>`, are distinct from holding active scoped tenant context in static state.)*
 
 ---
 
-## ❌ Violation Example
+## Violation Examples
 
 ```csharp
+using EricksonLopez.MultiTenancy;
+
 public class OrderProcessingService
 {
-    // Violation ELMT001: Static field creates cross-tenant context leakage
+    // Violation ELMT001: Static field leaks scoped tenant context across requests
     private static ITenantContext? _currentContext;
 
-    public void Process(Order order)
-    {
-        _currentContext = ResolveContext();
-        // ...
-    }
+    // Violation ELMT001: Static property leaks multi-plane / holding context across requests
+    public static IMultiPlaneContext? CurrentPlane { get; set; }
 }
 ```
 
-**Compiler Warning:**
-> `warning ELMT001: Field '_currentContext' is static and stores tenant context type 'ITenantContext', which can cause cross-tenant context leakage`
+**Compiler Diagnostic:**
+> `warning ELMT001: Member '_currentContext' is static and stores tenant context type 'ITenantContext', which can cause cross-tenant context leakage`
 
 ---
 
-## ✅ Compliant Example (Scoped Dependency Injection)
+## Compliant Example (Scoped Dependency Injection)
 
 ```csharp
+using System;
+using EricksonLopez.MultiTenancy;
+
 public sealed class OrderProcessingService
 {
     private readonly ITenantContext _tenantContext;
 
-    // Compliant: Scoped instance injection preserves tenant isolation per request
     public OrderProcessingService(ITenantContext tenantContext)
     {
         _tenantContext = tenantContext ?? throw new ArgumentNullException(nameof(tenantContext));
@@ -56,16 +58,19 @@ public sealed class OrderProcessingService
 
     public void Process(Order order)
     {
-        var currentTenantId = _tenantContext.Id;
-        // Process order strictly within scoped tenant boundary
+        // Always access RequiredTenant.Id (validates resolved & IsActive == true)
+        TenantId currentTenantId = _tenantContext.RequiredTenant.Id;
+        Guid rawTenantGuid = currentTenantId.Value;
+
+        // Process order strictly within the scoped tenant boundary...
     }
 }
 ```
 
 ---
 
-## 🛠️ Remediation Strategy
+## Remediation Strategy
 
-1. **Remove the `static` modifier** from the field.
-2. Register the service with **Scoped** lifetime in Microsoft Dependency Injection (`services.AddScoped<T>()`).
-3. Inject `ITenantContext` or `ITenantContextAccessor` directly via the class constructor.
+1. **Apply the built-in Roslyn CodeFix** (`Remove 'static' modifier`) or manually remove `static` from the field or property.
+2. Register the consuming service with **Scoped** lifetime (`services.AddScoped<OrderProcessingService>()`).
+3. Inject `ITenantContext` (or `IMultiPlaneContext` / `IOrganizationContext`) via constructor injection and read `_tenantContext.RequiredTenant.Id`.

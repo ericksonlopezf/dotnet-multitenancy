@@ -12,14 +12,9 @@ using EricksonLopez.MultiTenancy.Testing;
 
 namespace EricksonLopez.MultiTenancy.Benchmarks;
 
-/// <summary>
-/// Benchmarks evaluating database session context setup and parameterization overhead
-/// across PostgreSQL Row Level Security (SET LOCAL), SQL Server Session Context (sp_set_session_context),
-/// and Dapper tenant parameter injection.
-/// </summary>
 [MemoryDiagnoser]
 [ShortRunJob]
-public sealed class RlsSessionContextBenchmarks : IDisposable
+public class RlsSessionContextBenchmarks : IDisposable
 {
     private ITenantContext _tenantContext = null!;
     private FakeDbConnection _connection = null!;
@@ -35,7 +30,7 @@ public sealed class RlsSessionContextBenchmarks : IDisposable
             .WithProperty("Tier", "Enterprise")
             .BuildContext();
 
-        _connection = new FakeDbConnection();
+        _connection = new FakeDbConnection { RecordCommands = false };
         _connection.Open();
         _transaction = (FakeDbTransaction)_connection.BeginTransaction();
     }
@@ -46,18 +41,38 @@ public sealed class RlsSessionContextBenchmarks : IDisposable
         Dispose();
     }
 
+    /// <summary>
+    /// Releases the unmanaged database connection and transaction resources.
+    /// </summary>
     public void Dispose()
     {
-        _transaction?.Dispose();
-        _connection?.Dispose();
+        Dispose(disposing: true);
+        GC.SuppressFinalize(this);
     }
 
+    protected virtual void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _transaction?.Dispose();
+            _connection?.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Creates dynamic parameters from the active tenant context.
+    /// </summary>
+    /// <returns>A new <see cref="DynamicParameters"/> instance containing tenant properties.</returns>
     [Benchmark(Baseline = true)]
     public DynamicParameters Dapper_CreateTenantParameters()
     {
         return _tenantContext.CreateTenantParameters();
     }
 
+    /// <summary>
+    /// Enriches dynamic parameters with tenant information.
+    /// </summary>
+    /// <returns>The enriched <see cref="DynamicParameters"/> instance containing tenant properties.</returns>
     [Benchmark]
     public DynamicParameters Dapper_WithTenant_Extension()
     {
@@ -68,14 +83,14 @@ public sealed class RlsSessionContextBenchmarks : IDisposable
     }
 
     [Benchmark]
-    public async Task PostgreSql_SetLocal_RlsContext()
+    public Task PostgreSql_SetLocal_RlsContext()
     {
-        await _connection.SetTenantRlsContextAsync(_transaction, _tenantContext);
+        return _connection.SetTenantRlsContextAsync(_transaction, _tenantContext);
     }
 
     [Benchmark]
-    public async Task SqlServer_SetSessionContext()
+    public Task SqlServer_SetSessionContext()
     {
-        await _connection.SetTenantSessionContextAsync(_transaction, _tenantContext, readOnly: true);
+        return _connection.SetTenantSessionContextAsync(_transaction, _tenantContext, readOnly: true);
     }
 }

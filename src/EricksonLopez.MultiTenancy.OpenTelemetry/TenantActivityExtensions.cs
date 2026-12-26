@@ -49,6 +49,19 @@ public static class TenantActivityExtensions
     /// <summary>
     /// Sets the W3C baggage item for the tenant identifier on the activity.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Security Warning (THR-16): W3C <c>baggage</c> headers are automatically injected onto all outbound
+    /// HTTP and gRPC requests by standard .NET <c>DiagnosticsHandler</c> and OpenTelemetry context propagators.
+    /// Only invoke <see cref="SetTenantBaggage"/> on activities restricted to trusted internal microservice calls, or configure
+    /// outbound <c>HttpClient</c> handlers pointing to external third-party APIs to strip <c>baggage</c> headers so tenant
+    /// identifiers are not leaked outside your trust boundary.
+    /// </para>
+    /// <para>
+    /// Incoming W3C <c>baggage</c> is strictly an untrusted observability signal and must NEVER be accepted as an authentication
+    /// or tenant-resolution source.
+    /// </para>
+    /// </remarks>
     /// <param name="activity">The activity to attach baggage to.</param>
     /// <param name="tenantId">The tenant identifier.</param>
     /// <returns>The updated activity.</returns>

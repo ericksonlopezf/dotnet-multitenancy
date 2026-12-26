@@ -4,7 +4,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using EricksonLopez.Result;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
 
 namespace EricksonLopez.MultiTenancy.AspNetCore.Strategies;
 
@@ -27,7 +26,7 @@ public sealed class RouteTenantResolutionStrategy : ITenantResolutionStrategy
     /// </summary>
     /// <param name="httpContextAccessor">The HTTP context accessor.</param>
     /// <param name="routeParameterName">The route parameter name used to extract the tenant identifier (default: <c>tenantId</c>).</param>
-    /// <exception cref="ArgumentNullException"><paramref name="httpContextAccessor"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="httpContextAccessor"/> is <see langword="null"/>.</exception>
     public RouteTenantResolutionStrategy(IHttpContextAccessor httpContextAccessor, string routeParameterName = "tenantId")
     {
         _httpContextAccessor = httpContextAccessor ?? throw new ArgumentNullException(nameof(httpContextAccessor));
@@ -38,17 +37,32 @@ public sealed class RouteTenantResolutionStrategy : ITenantResolutionStrategy
     public ValueTask<Result<TenantId>> ResolveTenantIdAsync(CancellationToken cancellationToken = default)
     {
         if (_httpContextAccessor.HttpContext is { } context &&
-            context.Request.RouteValues.TryGetValue(_routeParameterName, out var routeValue) &&
-            routeValue is string stringValue)
+            context.Request.RouteValues.TryGetValue(_routeParameterName, out var routeValue))
         {
-            if (TenantId.TryCreate(stringValue, out var tenantId))
+            switch (routeValue)
             {
-                return ValueTask.FromResult(Result<TenantId>.Success(tenantId));
-            }
+                case TenantId directTenantId:
+                    return !directTenantId.IsEmpty
+                        ? ValueTask.FromResult(Result<TenantId>.Success(directTenantId))
+                        : ValueTask.FromResult(Result<TenantId>.Failure(TenantErrors.InvalidId("00000000-0000-0000-0000-000000000000")));
 
-            if (!string.IsNullOrWhiteSpace(stringValue))
-            {
-                return ValueTask.FromResult(Result<TenantId>.Failure(TenantErrors.InvalidId(stringValue)));
+                case Guid directGuid:
+                    return TenantId.TryCreate(directGuid, out var guidTenantId)
+                        ? ValueTask.FromResult(Result<TenantId>.Success(guidTenantId))
+                        : ValueTask.FromResult(Result<TenantId>.Failure(TenantErrors.InvalidId("00000000-0000-0000-0000-000000000000")));
+
+                case string stringValue:
+                    if (TenantId.TryCreate(stringValue.AsSpan(), out var tenantId))
+                    {
+                        return ValueTask.FromResult(Result<TenantId>.Success(tenantId));
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(stringValue))
+                    {
+                        return ValueTask.FromResult(Result<TenantId>.Failure(TenantErrors.InvalidId(stringValue)));
+                    }
+
+                    break;
             }
         }
 

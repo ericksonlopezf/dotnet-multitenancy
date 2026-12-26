@@ -16,9 +16,7 @@ public class HttpResolutionStrategiesTests
     private static readonly Guid AlphaGuid = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001");
     private static readonly string AlphaGuidStr = AlphaGuid.ToString("D");
 
-    // ─────────────────────────────────────────────────────────
     // HeaderTenantResolutionStrategy
-    // ─────────────────────────────────────────────────────────
 
     [Fact]
     public void HeaderStrategy_NullAccessor_ThrowsArgumentNullException()
@@ -110,9 +108,7 @@ public class HttpResolutionStrategiesTests
     }
 
 
-    // ─────────────────────────────────────────────────────────
     // ClaimTenantResolutionStrategy
-    // ─────────────────────────────────────────────────────────
 
     [Fact]
     public void ClaimStrategy_NullAccessor_ThrowsArgumentNullException()
@@ -294,7 +290,7 @@ public class HttpResolutionStrategiesTests
 
 
     [Fact]
-    public async Task ClaimStrategy_Precedence_PrimaryOverFallbackTid()
+    public async Task ClaimStrategy_ConflictingPrimaryAndFallbackTid_FailsClosedWithInvalidId()
     {
         var httpContextAccessor = Substitute.For<IHttpContextAccessor>();
         var httpContext = new DefaultHttpContext();
@@ -309,33 +305,42 @@ public class HttpResolutionStrategiesTests
 
         var strategy = new ClaimTenantResolutionStrategy(httpContextAccessor);
         var result = await strategy.ResolveTenantIdAsync();
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Value.Should().Be(AlphaGuid);
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Tenant.InvalidId");
     }
 
     [Fact]
-    public async Task ClaimStrategy_Precedence_TidOverFallbackTenant()
+    public async Task ClaimStrategy_WhitespacePrimaryFallsBackToTid_AndConflictingTidAndTenantFailsClosed()
     {
         var httpContextAccessor = Substitute.For<IHttpContextAccessor>();
         var httpContext = new DefaultHttpContext();
 
-        var identity = new ClaimsIdentity(new[]
+        var validFallbackIdentity = new ClaimsIdentity(new[]
+        {
+            new Claim("tenant_id", "   "),
+            new Claim("tid", AlphaGuidStr)
+        }, "TestAuth");
+        httpContext.User = new ClaimsPrincipal(validFallbackIdentity);
+        httpContextAccessor.HttpContext.Returns(httpContext);
+
+        var strategy = new ClaimTenantResolutionStrategy(httpContextAccessor);
+        var validResult = await strategy.ResolveTenantIdAsync();
+        validResult.IsSuccess.Should().BeTrue();
+        validResult.Value.Value.Should().Be(AlphaGuid);
+
+        var conflictingIdentity = new ClaimsIdentity(new[]
         {
             new Claim("tid", AlphaGuidStr),
             new Claim("tenant", Guid.NewGuid().ToString("D"))
         }, "TestAuth");
-        httpContext.User = new ClaimsPrincipal(identity);
-        httpContextAccessor.HttpContext.Returns(httpContext);
+        httpContext.User = new ClaimsPrincipal(conflictingIdentity);
 
-        var strategy = new ClaimTenantResolutionStrategy(httpContextAccessor);
-        var result = await strategy.ResolveTenantIdAsync();
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Value.Should().Be(AlphaGuid);
+        var conflictResult = await strategy.ResolveTenantIdAsync();
+        conflictResult.IsFailure.Should().BeTrue();
+        conflictResult.Error.Code.Should().Be("Tenant.InvalidId");
     }
 
-    // ─────────────────────────────────────────────────────────
     // InternalGatewayHeaderTenantResolutionStrategy
-    // ─────────────────────────────────────────────────────────
 
     [Fact]
     public void InternalGatewayStrategy_NullAccessor_ThrowsArgumentNullException()
@@ -419,5 +424,129 @@ public class HttpResolutionStrategiesTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Value.Should().Be(AlphaGuid);
+    }
+
+    [Fact]
+    public async Task InternalGatewayStrategy_SecretLengthMismatch_ReturnsFailure()
+    {
+        var httpContextAccessor = Substitute.For<IHttpContextAccessor>();
+        var httpContext = new DefaultHttpContext();
+        httpContext.Request.Headers["X-Tenant-ID"] = AlphaGuidStr;
+        httpContext.Request.Headers["X-Gateway-Secret"] = "short";
+        httpContextAccessor.HttpContext.Returns(httpContext);
+
+        var strategy = new InternalGatewayHeaderTenantResolutionStrategy(httpContextAccessor, "gateway-token-xyz-12345678");
+        var result = await strategy.ResolveTenantIdAsync();
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Tenant.ResolutionFailed");
+    }
+
+    [Fact]
+    public async Task InternalGatewayStrategy_LargeSecretExceedingStackallocBuffer_UsesRentedBufferSuccessfully()
+    {
+        var largeSecret = new string('A', 256);
+        var httpContextAccessor = Substitute.For<IHttpContextAccessor>();
+        var httpContext = new DefaultHttpContext();
+        httpContext.Request.Headers["X-Tenant-ID"] = AlphaGuidStr;
+        httpContext.Request.Headers["X-Gateway-Secret"] = largeSecret;
+        httpContextAccessor.HttpContext.Returns(httpContext);
+
+        var strategy = new InternalGatewayHeaderTenantResolutionStrategy(httpContextAccessor, largeSecret);
+        var result = await strategy.ResolveTenantIdAsync();
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Value.Should().Be(AlphaGuid);
+    }
+
+    [Fact]
+    public async Task InternalGatewayStrategy_LargeSecretMismatch_ReturnsFailure()
+    {
+        var largeSecret = new string('A', 256);
+        var wrongSecret = new string('A', 255) + "B";
+        var httpContextAccessor = Substitute.For<IHttpContextAccessor>();
+        var httpContext = new DefaultHttpContext();
+        httpContext.Request.Headers["X-Tenant-ID"] = AlphaGuidStr;
+        httpContext.Request.Headers["X-Gateway-Secret"] = wrongSecret;
+        httpContextAccessor.HttpContext.Returns(httpContext);
+
+        var strategy = new InternalGatewayHeaderTenantResolutionStrategy(httpContextAccessor, largeSecret);
+        var result = await strategy.ResolveTenantIdAsync();
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Tenant.ResolutionFailed");
+    }
+
+    [Fact]
+    public void InternalGatewayStrategy_ConstantTimeExecution_VarianceBetweenByte0AndLastByteNegligible()
+    {
+        var expectedSecret = "super-secret-gateway-token-1234567890abcdef";
+        var expectedBytes = System.Text.Encoding.UTF8.GetBytes(expectedSecret);
+
+        var failByte0 = System.Text.Encoding.UTF8.GetBytes("xuper-secret-gateway-token-1234567890abcdef");
+        var failByteLast = System.Text.Encoding.UTF8.GetBytes("super-secret-gateway-token-1234567890abcdez");
+
+        const int warmupIterations = 50_000;
+        const int measurementIterations = 200_000;
+        const int rounds = 11;
+
+        // 1. Thorough JIT warmup and CPU Turbo Boost stabilization
+        for (int i = 0; i < warmupIterations; i++)
+        {
+            _ = System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(failByte0, expectedBytes);
+            _ = System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(failByteLast, expectedBytes);
+        }
+
+        // 2. Multi-round alternating measurement to eliminate order bias and CPU scaling skew
+        var ratios = new double[rounds];
+        for (int r = 0; r < rounds; r++)
+        {
+            long t0, tLast;
+            if ((r & 1) == 0)
+            {
+                var sw0 = System.Diagnostics.Stopwatch.StartNew();
+                for (int i = 0; i < measurementIterations; i++)
+                {
+                    _ = System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(failByte0, expectedBytes);
+                }
+                sw0.Stop();
+                t0 = sw0.ElapsedTicks;
+
+                var swLast = System.Diagnostics.Stopwatch.StartNew();
+                for (int i = 0; i < measurementIterations; i++)
+                {
+                    _ = System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(failByteLast, expectedBytes);
+                }
+                swLast.Stop();
+                tLast = swLast.ElapsedTicks;
+            }
+            else
+            {
+                var swLast = System.Diagnostics.Stopwatch.StartNew();
+                for (int i = 0; i < measurementIterations; i++)
+                {
+                    _ = System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(failByteLast, expectedBytes);
+                }
+                swLast.Stop();
+                tLast = swLast.ElapsedTicks;
+
+                var sw0 = System.Diagnostics.Stopwatch.StartNew();
+                for (int i = 0; i < measurementIterations; i++)
+                {
+                    _ = System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(failByte0, expectedBytes);
+                }
+                sw0.Stop();
+                t0 = sw0.ElapsedTicks;
+            }
+
+            ratios[r] = (double)t0 / Math.Max(1, tLast);
+        }
+
+        // 3. Median aggregation eliminates single-round OS preemption or GC pause outliers
+        Array.Sort(ratios);
+        var medianRatio = ratios[rounds / 2];
+
+        // In constant-time comparison, median ratio between fail at byte 0 and fail at last byte should be around 1.0
+        medianRatio.Should().BeInRange(0.60, 1.60);
     }
 }

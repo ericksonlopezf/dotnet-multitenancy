@@ -1,0 +1,2 @@
+#nullable enable
+static EricksonLopez.MultiTenancy.MariaDb.MariaDbTenantExtensions.UnwrapTenantTransaction(this System.Data.Common.DbTransaction! transaction) -> System.Data.Common.DbTransaction!

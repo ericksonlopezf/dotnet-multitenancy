@@ -1,7 +1,7 @@
 # SQLite Multi-Tenancy Guide — EricksonLopez.MultiTenancy
 
 > **Package:** `EricksonLopez.MultiTenancy.Sqlite`  
-> **Driver:** `Microsoft.Data.Sqlite`
+> **Driver:** `Microsoft.Data.Sqlite` (`net10.0`, Native AOT compatible)
 
 This guide explains how to implement multi-tenancy with SQLite using either the **Database-per-Tenant** model or the **Single Database with Temp Table Context** model.
 
@@ -12,7 +12,7 @@ This guide explains how to implement multi-tenancy with SQLite using either the 
 Because SQLite is an embedded, file-based database, the most secure isolation model is to provision a separate `.db` file for each tenant.
 
 ### `ISqliteTenantConnectionFactory`
-The `SqliteTenantConnectionFactory` dynamically constructs connection strings routing queries to tenant-specific database files:
+The `SqliteTenantConnectionFactory` dynamically constructs connection strings from a template using `{TenantId}` and `{Name}` placeholders (or `ITenantInfo.ConnectionString` when explicitly set), validating `{Name}` against path traversal characters and ensuring target directories exist:
 
 ```csharp
 using EricksonLopez.MultiTenancy;
@@ -32,8 +32,8 @@ public class SqliteOrderRepository
 
     public async Task<IEnumerable<Order>> GetOrdersAsync()
     {
-        // Resolves or creates connection to 'Data Source=tenants/{tenantId}.db'
-        await using var connection = _connectionFactory.CreateConnection(_tenantContext.TenantId);
+        // Resolves or creates connection from template 'Data Source=tenants/{TenantId}.db;'
+        await using var connection = _connectionFactory.CreateConnection(_tenantContext.RequiredTenant);
         await connection.OpenAsync();
 
         return await connection.QueryAsync<Order>("SELECT * FROM orders");

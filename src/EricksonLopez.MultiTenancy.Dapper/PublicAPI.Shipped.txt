@@ -1,0 +1,13 @@
+#nullable enable
+EricksonLopez.MultiTenancy.Dapper.MultiPlaneDapperExtensions
+EricksonLopez.MultiTenancy.Dapper.OrganizationDapperExtensions
+EricksonLopez.MultiTenancy.Dapper.TenantDapperExtensions
+static EricksonLopez.MultiTenancy.Dapper.MultiPlaneDapperExtensions.CreateCompanyParameters(this EricksonLopez.MultiTenancy.ICompanyContext! companyContext, string! parameterName = "CompanyId") -> Dapper.DynamicParameters!
+static EricksonLopez.MultiTenancy.Dapper.MultiPlaneDapperExtensions.CreateMultiPlaneParameters(this EricksonLopez.MultiTenancy.IMultiPlaneContext! context, bool requireCompany = false, string! tenantParam = "TenantId", string! companyParam = "CompanyId", string! branchParam = "BranchId") -> Dapper.DynamicParameters!
+static EricksonLopez.MultiTenancy.Dapper.MultiPlaneDapperExtensions.WithMultiPlaneContext(this Dapper.DynamicParameters! parameters, EricksonLopez.MultiTenancy.IMultiPlaneContext! context, bool requireCompany = false, string! tenantParam = "TenantId", string! companyParam = "CompanyId", string! branchParam = "BranchId") -> Dapper.DynamicParameters!
+static EricksonLopez.MultiTenancy.Dapper.MultiPlaneDapperExtensions.WithRequiredCompany(this Dapper.DynamicParameters! parameters, EricksonLopez.MultiTenancy.ICompanyContext! companyContext, string! parameterName = "CompanyId") -> Dapper.DynamicParameters!
+static EricksonLopez.MultiTenancy.Dapper.OrganizationDapperExtensions.WithBranch(this Dapper.DynamicParameters! parameters, EricksonLopez.MultiTenancy.IBranchContext! branchContext, string! parameterName = "BranchId") -> Dapper.DynamicParameters!
+static EricksonLopez.MultiTenancy.Dapper.OrganizationDapperExtensions.WithCompany(this Dapper.DynamicParameters! parameters, EricksonLopez.MultiTenancy.ICompanyContext! companyContext, string! parameterName = "CompanyId") -> Dapper.DynamicParameters!
+static EricksonLopez.MultiTenancy.Dapper.OrganizationDapperExtensions.WithOrganization(this Dapper.DynamicParameters! parameters, EricksonLopez.MultiTenancy.IOrganizationContext! context, string! tenantParam = "TenantId", string! companyParam = "CompanyId", string! branchParam = "BranchId") -> Dapper.DynamicParameters!
+static EricksonLopez.MultiTenancy.Dapper.TenantDapperExtensions.CreateTenantParameters(this EricksonLopez.MultiTenancy.ITenantContext! tenantContext, string! parameterName = "TenantId") -> Dapper.DynamicParameters!
+static EricksonLopez.MultiTenancy.Dapper.TenantDapperExtensions.WithTenant(this Dapper.DynamicParameters! parameters, EricksonLopez.MultiTenancy.ITenantContext! tenantContext, string! parameterName = "TenantId") -> Dapper.DynamicParameters!

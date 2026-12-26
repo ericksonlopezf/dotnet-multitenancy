@@ -20,9 +20,7 @@ namespace EricksonLopez.MultiTenancy.UnitTests;
 
 public class AspNetCoreExtensionsTests
 {
-    // ─────────────────────────────────────────────────────────
     // RequireTenantFilter
-    // ─────────────────────────────────────────────────────────
 
     [Fact]
     public async Task RequireTenantFilter_NoTenantContext_ReturnsBadRequest()
@@ -99,9 +97,7 @@ public class AspNetCoreExtensionsTests
         result.Should().Be(expectedResult);
     }
 
-    // ─────────────────────────────────────────────────────────
     // AspNetCoreMultiTenancyExtensions
-    // ─────────────────────────────────────────────────────────
 
     [Fact]
     public void AddAspNetCoreMultiTenancy_NullServices_ThrowsArgumentNullException()

@@ -1,159 +1,164 @@
 {
-  "$schema": "https://raw.githubusercontent.com/dotnet/BenchmarkDotNet/master/docs/guide/reports.md",
-  "SchemaVersion": "1.0",
-  "GeneratedAt": "2026-09-08T00:00:00Z",
-  "Description": "Canonical zero-allocation and latency performance baseline for dotnet-multitenancy",
-  "ZeroAllocPattern": "^(Bind|Map|Tap|ValidateAll|Success|Failure|ZeroAlloc|Span|Stackalloc|TryFormat|.*_TState.*)",
-  "Benchmarks": {
-    "EricksonLopez_StronglyTypedId_Create": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "EricksonLopez_ScopedAccessor_GetContext": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "EricksonLopez_TenantId_StructEquality": {
-      "MeanNs": 25.0,
-      "AllocatedBytes": 0,
-      "ZeroAlloc": true
-    },
-    "Conventional_AmbientAsyncLocal_DictionaryLookup": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "Conventional_ConcurrentDictionary_CacheLookup": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "Conventional_Regex_SubdomainExtraction": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "Conventional_String_Boxing_And_Concatenation": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "Parallel_GetTenantById_10K": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "Parallel_GetTenantByIdentifier_10K": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "Concurrent_WhenAll_BatchedLookup": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "Create_DynamicParameters_Manual": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "Create_TenantParameters_Extension": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "WithTenant_Existing_Parameters": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "SingleStrategy_Header_Resolve": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "SingleStrategy_Claim_Resolve": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "SingleStrategy_BasePath_Resolve": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "MultiStrategy_Sequential_Fallback": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "MultiStrategy_FailClosed_ConflictDetection": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "Dapper_CreateTenantParameters": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "Dapper_WithTenant_Extension": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "PostgreSql_SetLocal_RlsContext": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "SqlServer_SetSessionContext": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "TenantId_Create_FromGuid": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "TenantId_TryCreate_FromString": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "TenantId_Equality": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "ContextAccessor_GetContext": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "ContextAccessor_IsResolved": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "GetTenantAsync_Hit": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "GetTenantAsync_Miss": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    },
-    "GetTenantByIdentifierAsync_Hit": {
-      "MeanNs": 150.0,
-      "AllocatedBytes": 32,
-      "ZeroAlloc": false
-    }
-  }
+    "$schema":  "https://raw.githubusercontent.com/dotnet/BenchmarkDotNet/master/docs/guide/reports.md",
+    "SchemaVersion":  "1.0",
+    "GeneratedAt":  "2026-12-11T13:46:53Z",
+    "Description":  "Empirically measured BenchmarkDotNet v0.15.8 baseline (.NET 10.0.14 Release) for EricksonLopez.MultiTenancy",
+    "ZeroAllocPattern":  "^(TenantId_(Create|TryCreate|Equality)|ContextAccessor_|EricksonLopez_|ZeroAlloc)",
+    "Benchmarks":  {
+                       "EricksonLopez_StronglyTypedId_Create":  {
+                                                                    "MeanNs":  1.22,
+                                                                    "AllocatedBytes":  0,
+                                                                    "ZeroAlloc":  true
+                                                                },
+                       "EricksonLopez_ScopedAccessor_GetContext":  {
+                                                                       "MeanNs":  0.17,
+                                                                       "AllocatedBytes":  0,
+                                                                       "ZeroAlloc":  true
+                                                                   },
+                       "EricksonLopez_TenantId_StructEquality":  {
+                                                                     "MeanNs":  0.01,
+                                                                     "AllocatedBytes":  0,
+                                                                     "ZeroAlloc":  true
+                                                                 },
+                       "Conventional_AmbientAsyncLocal_DictionaryLookup":  {
+                                                                               "MeanNs":  5.28,
+                                                                               "AllocatedBytes":  0,
+                                                                               "ZeroAlloc":  true
+                                                                           },
+                       "Conventional_ConcurrentDictionary_CacheLookup":  {
+                                                                             "MeanNs":  3.43,
+                                                                             "AllocatedBytes":  0,
+                                                                             "ZeroAlloc":  true
+                                                                         },
+                       "Conventional_Regex_SubdomainExtraction":  {
+                                                                      "MeanNs":  73.11,
+                                                                      "AllocatedBytes":  432,
+                                                                      "ZeroAlloc":  false
+                                                                  },
+                       "Conventional_String_Boxing_And_Concatenation":  {
+                                                                            "MeanNs":  37.1,
+                                                                            "AllocatedBytes":  232,
+                                                                            "ZeroAlloc":  false
+                                                                        },
+                       "Parallel_GetTenantById_10K":  {
+                                                          "MeanNs":  3.94,
+                                                          "AllocatedBytes":  88,
+                                                          "ZeroAlloc":  false
+                                                      },
+                       "Parallel_GetTenantByIdentifier_10K":  {
+                                                                  "MeanNs":  7.37,
+                                                                  "AllocatedBytes":  88,
+                                                                  "ZeroAlloc":  false
+                                                              },
+                       "Concurrent_WhenAll_BatchedLookup":  {
+                                                                "MeanNs":  19.67,
+                                                                "AllocatedBytes":  130,
+                                                                "ZeroAlloc":  false
+                                                            },
+                       "Create_DynamicParameters_Manual":  {
+                                                               "MeanNs":  19.1,
+                                                               "AllocatedBytes":  384,
+                                                               "ZeroAlloc":  false
+                                                           },
+                       "Create_TenantParameters_Extension":  {
+                                                                 "MeanNs":  38.05,
+                                                                 "AllocatedBytes":  504,
+                                                                 "ZeroAlloc":  false
+                                                             },
+                       "WithTenant_Existing_Parameters":  {
+                                                              "MeanNs":  56.72,
+                                                              "AllocatedBytes":  616,
+                                                              "ZeroAlloc":  false
+                                                          },
+                       "SingleStrategy_Header_Resolve":  {
+                                                             "MeanNs":  57.78,
+                                                             "AllocatedBytes":  0,
+                                                             "ZeroAlloc":  true
+                                                         },
+                       "SingleStrategy_Claim_Resolve":  {
+                                                            "MeanNs":  51.77,
+                                                            "AllocatedBytes":  80,
+                                                            "ZeroAlloc":  false
+                                                        },
+                       "SingleStrategy_BasePath_Resolve":  {
+                                                               "MeanNs":  201.25,
+                                                               "AllocatedBytes":  0,
+                                                               "ZeroAlloc":  true
+                                                           },
+                       "MultiStrategy_Sequential_Fallback":  {
+                                                                 "MeanNs":  375.05,
+                                                                 "AllocatedBytes":  512,
+                                                                 "ZeroAlloc":  false
+                                                             },
+                       "MultiStrategy_FailClosed_ConflictDetection":  {
+                                                                          "MeanNs":  375.16,
+                                                                          "AllocatedBytes":  512,
+                                                                          "ZeroAlloc":  false
+                                                                      },
+                       "Dapper_CreateTenantParameters":  {
+                                                             "MeanNs":  36.65,
+                                                             "AllocatedBytes":  504,
+                                                             "ZeroAlloc":  false
+                                                         },
+                       "Dapper_WithTenant_Extension":  {
+                                                           "MeanNs":  78.2,
+                                                           "AllocatedBytes":  736,
+                                                           "ZeroAlloc":  false
+                                                       },
+                       "PostgreSql_SetLocal_RlsContext":  {
+                                                              "MeanNs":  112.68,
+                                                              "AllocatedBytes":  496,
+                                                              "ZeroAlloc":  false
+                                                          },
+                       "SqlServer_SetSessionContext":  {
+                                                           "MeanNs":  66.05,
+                                                           "AllocatedBytes":  424,
+                                                           "ZeroAlloc":  false
+                                                       },
+                       "TenantId_Create_FromGuid":  {
+                                                        "MeanNs":  1.19,
+                                                        "AllocatedBytes":  0,
+                                                        "ZeroAlloc":  true
+                                                    },
+                       "TenantId_TryCreate_FromString":  {
+                                                             "MeanNs":  22.89,
+                                                             "AllocatedBytes":  0,
+                                                             "ZeroAlloc":  true
+                                                         },
+                       "TenantId_TryCreate_FromSpan":  {
+                                                           "MeanNs":  23.06,
+                                                           "AllocatedBytes":  0,
+                                                           "ZeroAlloc":  true
+                                                       },
+                       "TenantId_Equality":  {
+                                                 "MeanNs":  0,
+                                                 "AllocatedBytes":  0,
+                                                 "ZeroAlloc":  true
+                                             },
+                       "ContextAccessor_GetContext":  {
+                                                          "MeanNs":  0.2,
+                                                          "AllocatedBytes":  0,
+                                                          "ZeroAlloc":  true
+                                                      },
+                       "ContextAccessor_IsResolved":  {
+                                                          "MeanNs":  1.61,
+                                                          "AllocatedBytes":  0,
+                                                          "ZeroAlloc":  true
+                                                      },
+                       "GetTenantAsync_Hit":  {
+                                                  "MeanNs":  15.67,
+                                                  "AllocatedBytes":  176,
+                                                  "ZeroAlloc":  false
+                                              },
+                       "GetTenantAsync_Miss":  {
+                                                   "MeanNs":  36.28,
+                                                   "AllocatedBytes":  424,
+                                                   "ZeroAlloc":  false
+                                               },
+                       "GetTenantByIdentifierAsync_Hit":  {
+                                                              "MeanNs":  17.2,
+                                                              "AllocatedBytes":  176,
+                                                              "ZeroAlloc":  false
+                                                          }
+                   }
 }

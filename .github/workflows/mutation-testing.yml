@@ -1,31 +1,6 @@
 # Copyright © Erickson Lopez. MIT License.
 name: Mutation Testing (Stryker)
 
-# ─── Purpose ─────────────────────────────────────────────────────────────────
-# Runs Stryker.NET mutation testing across all EricksonLopez.MultiTenancy packages:
-#   • Core Library (EricksonLopez.MultiTenancy)
-#   • Abstractions (EricksonLopez.MultiTenancy.Abstractions)
-#   • AspNetCore (EricksonLopez.MultiTenancy.AspNetCore)
-#   • Authentication (EricksonLopez.MultiTenancy.Authentication)
-#   • Configuration (EricksonLopez.MultiTenancy.Configuration)
-#   • Dapper (EricksonLopez.MultiTenancy.Dapper)
-#   • MariaDb (EricksonLopez.MultiTenancy.MariaDb)
-#   • MySql (EricksonLopez.MultiTenancy.MySql)
-#   • OpenTelemetry (EricksonLopez.MultiTenancy.OpenTelemetry)
-#   • Oracle (EricksonLopez.MultiTenancy.Oracle)
-#   • PostgreSql (EricksonLopez.MultiTenancy.PostgreSql)
-#   • Sqlite (EricksonLopez.MultiTenancy.Sqlite)
-#   • SqlServer (EricksonLopez.MultiTenancy.SqlServer)
-#   • Testing (EricksonLopez.MultiTenancy.Testing)
-#   • Analyzers (EricksonLopez.MultiTenancy.Analyzers)
-#
-# Threshold policy (single source of truth defined in stryker-*.json):
-#   • high  (≥100%) — ✅ HIGH
-#   • low   (≥ 98%) — 🟡 LOW
-#   • warn  (≥ 95%) — 🟠 WARNING (approaching break threshold)
-#   • break (< 95%) — ❌ FAILED (Stryker exits with non-zero code)
-# ─────────────────────────────────────────────────────────────────────────────
-
 on:
   workflow_dispatch:
     inputs:
@@ -38,7 +13,6 @@ on:
           - Basic
           - Standard
           - Advanced
-  # Weekly scheduled execution (Monday 04:00 UTC) to catch regressions early
   workflow_call:
     inputs:
       mutation-level:
@@ -46,7 +20,6 @@ on:
         required: false
         default: "Standard"
         type: string
-  # Weekly scheduled execution
   schedule:
     - cron: "0 4 * * 1"
 
@@ -72,119 +45,169 @@ jobs:
         include:
           - name: Core
             config: stryker-config.json
+            working-dir: tests/EricksonLopez.MultiTenancy.Tests
             output-dir: StrykerOutput/core
             artifact-name: stryker-report-core
           - name: Abstractions
             config: stryker-abstractions-config.json
+            working-dir: tests/EricksonLopez.MultiTenancy.Abstractions.Tests
             output-dir: StrykerOutput/abstractions
             artifact-name: stryker-report-abstractions
           - name: AspNetCore
             config: stryker-aspnetcore-config.json
+            working-dir: tests/EricksonLopez.MultiTenancy.AspNetCore.Tests
             output-dir: StrykerOutput/aspnetcore
             artifact-name: stryker-report-aspnetcore
           - name: Authentication
             config: stryker-authentication-config.json
+            working-dir: tests/EricksonLopez.MultiTenancy.Authentication.Tests
             output-dir: StrykerOutput/authentication
             artifact-name: stryker-report-authentication
+          - name: Caching
+            config: stryker-caching-config.json
+            working-dir: tests/EricksonLopez.MultiTenancy.Caching.Tests
+            output-dir: StrykerOutput/caching
+            artifact-name: stryker-report-caching
           - name: Configuration
             config: stryker-configuration-config.json
+            working-dir: tests/EricksonLopez.MultiTenancy.Configuration.Tests
             output-dir: StrykerOutput/configuration
             artifact-name: stryker-report-configuration
           - name: Dapper
             config: stryker-dapper-config.json
+            working-dir: tests/EricksonLopez.MultiTenancy.Dapper.Tests
             output-dir: StrykerOutput/dapper
             artifact-name: stryker-report-dapper
           - name: MariaDb
             config: stryker-mariadb-config.json
+            working-dir: tests/EricksonLopez.MultiTenancy.MariaDb.Tests
             output-dir: StrykerOutput/mariadb
             artifact-name: stryker-report-mariadb
           - name: MySql
             config: stryker-mysql-config.json
+            working-dir: tests/EricksonLopez.MultiTenancy.MySql.Tests
             output-dir: StrykerOutput/mysql
             artifact-name: stryker-report-mysql
           - name: OpenTelemetry
             config: stryker-opentelemetry-config.json
+            working-dir: tests/EricksonLopez.MultiTenancy.OpenTelemetry.Tests
             output-dir: StrykerOutput/opentelemetry
             artifact-name: stryker-report-opentelemetry
           - name: Oracle
             config: stryker-oracle-config.json
+            working-dir: tests/EricksonLopez.MultiTenancy.Oracle.Tests
             output-dir: StrykerOutput/oracle
             artifact-name: stryker-report-oracle
           - name: PostgreSql
             config: stryker-postgresql-config.json
+            working-dir: tests/EricksonLopez.MultiTenancy.PostgreSql.Tests
             output-dir: StrykerOutput/postgresql
             artifact-name: stryker-report-postgresql
           - name: Sqlite
             config: stryker-sqlite-config.json
+            working-dir: tests/EricksonLopez.MultiTenancy.Sqlite.Tests
             output-dir: StrykerOutput/sqlite
             artifact-name: stryker-report-sqlite
           - name: SqlServer
             config: stryker-sqlserver-config.json
+            working-dir: tests/EricksonLopez.MultiTenancy.SqlServer.Tests
             output-dir: StrykerOutput/sqlserver
             artifact-name: stryker-report-sqlserver
           - name: Testing
             config: stryker-testing-config.json
+            working-dir: tests/EricksonLopez.MultiTenancy.Testing.Tests
             output-dir: StrykerOutput/testing
             artifact-name: stryker-report-testing
           - name: Analyzers
             config: stryker-analyzers-config.json
+            working-dir: tests/EricksonLopez.MultiTenancy.Analyzers.Tests
             output-dir: StrykerOutput/analyzers
             artifact-name: stryker-report-analyzers
 
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: |
+            10.0.x
+
+      - name: Restore Pinned CLI Tools
+        run: dotnet tool restore
 
       - name: Restore dependencies
         run: dotnet restore EricksonLopez.MultiTenancy.slnx
 
       - name: Build (Release)
+        env:
+          STRYKER_MUTATION_RUN: "true"
+          StrykerMutationRun: "true"
         run: dotnet build EricksonLopez.MultiTenancy.slnx --no-restore --configuration Release
-
-      - name: Install Stryker
-        run: dotnet tool install --global dotnet-stryker
 
       - name: Run Stryker (${{ matrix.name }})
         id: stryker
+        env:
+          STRYKER_MUTATION_RUN: "true"
+          StrykerMutationRun: "true"
+          STRYKER_CONFIG: ${{ matrix.config }}
+          MATRIX_WORKING_DIR: ${{ matrix.working-dir }}
+          MUTATION_LEVEL: ${{ inputs.mutation-level || 'Standard' }}
+          OUTPUT_DIR: ${{ matrix.output-dir }}
         run: |
           set +e
-          dotnet stryker \
-            --config-file ${{ matrix.config }} \
-            --mutation-level ${{ inputs.mutation-level || 'Standard' }} \
-            --output ${{ matrix.output-dir }}
+          pushd "$GITHUB_WORKSPACE/$MATRIX_WORKING_DIR" > /dev/null
+          dotnet tool run dotnet-stryker \
+            --config-file "$GITHUB_WORKSPACE/$STRYKER_CONFIG" \
+            --mutation-level "$MUTATION_LEVEL" \
+            --output "$GITHUB_WORKSPACE/$OUTPUT_DIR"
           STRYKER_EXIT_CODE=$?
-          echo "exit_code=$STRYKER_EXIT_CODE" >> $GITHUB_OUTPUT
+          popd > /dev/null
+          echo "exit_code=$STRYKER_EXIT_CODE" >> "$GITHUB_OUTPUT"
           echo "Stryker finished with exit code: $STRYKER_EXIT_CODE"
+          if [ "$STRYKER_EXIT_CODE" -ne 0 ] && [ "$STRYKER_EXIT_CODE" -ne 2 ]; then
+            echo "::error::Stryker execution failed fatally with exit code $STRYKER_EXIT_CODE"
+            exit "$STRYKER_EXIT_CODE"
+          fi
           exit 0
 
       - name: Upload Stryker report (${{ matrix.name }})
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.artifact-name }}-${{ github.run_id }}
           path: ${{ matrix.output-dir }}/
           retention-days: 30
 
-      # ─── Extract and report mutation score ───────────────────────────────
       - name: Extract and report mutation score (${{ matrix.name }})
         id: report
         if: always()
-        run: node scripts/record-stryker-result.js "${{ matrix.output-dir }}" "${{ matrix.name }}" "${{ matrix.config }}"
+        env:
+          OUTPUT_DIR: ${{ matrix.output-dir }}
+          PKG_NAME: ${{ matrix.name }}
+          STRYKER_CONFIG: ${{ matrix.config }}
+        run: node scripts/record-stryker-result.js "$OUTPUT_DIR" "$PKG_NAME" "$STRYKER_CONFIG"
 
       - name: Upload summary JSON (${{ matrix.name }})
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stryker-summary-${{ matrix.name }}
           path: StrykerOutput/summary-${{ matrix.name }}.json
           retention-days: 30
 
-  # ─── Consolidated Gate Aggregation & Commit Status ───────────────────────────
+      - name: Enforce Stryker Gate (${{ matrix.name }})
+        if: always()
+        env:
+          PASSED_GATE: ${{ steps.report.outputs.passed_gate }}
+          STRYKER_EXIT: ${{ steps.stryker.outputs.exit_code }}
+        run: |
+          if [ "$PASSED_GATE" != "true" ]; then
+            echo "::error::Stryker mutation gate failed for ${{ matrix.name }} (exit=$STRYKER_EXIT)"
+            exit 1
+          fi
+
   mutation-gate-summary:
     name: Consolidated Quality Gate & Commit Status
     runs-on: ubuntu-latest
@@ -197,10 +220,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Download all summary artifacts
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: stryker-summary-*
           path: ./all-summaries
@@ -208,11 +231,18 @@ jobs:
 
       - name: Evaluate Consolidated Mutation Quality Gate
         id: eval-gate
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const fs = require('fs');
             const path = require('path');
+
+            const REQUIRED_PACKAGES = [
+              'Core', 'Abstractions', 'Analyzers', 'AspNetCore',
+              'Authentication', 'Caching', 'Configuration', 'Dapper',
+              'MariaDb', 'MySql', 'OpenTelemetry', 'Oracle',
+              'PostgreSql', 'Sqlite', 'SqlServer', 'Testing'
+            ];
 
             const summariesDir = path.join(process.cwd(), 'all-summaries');
             function findSummaryFiles(dir) {
@@ -230,22 +260,21 @@ jobs:
             }
 
             const summaryFiles = findSummaryFiles(summariesDir);
-
-            console.log(`Found ${summaryFiles.length} summary files in ${summariesDir}`);
-
-            const packages = [];
+            const packageMap = new Map();
             let totalKilled = 0;
             let totalMutants = 0;
-            let allPassed = summaryFiles.length > 0;
+            let allPassed = summaryFiles.length === REQUIRED_PACKAGES.length;
             let breakThreshold = 95;
 
             for (const file of summaryFiles) {
               try {
                 const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-                packages.push(data);
-                totalKilled += data.mutants_killed || data.killed || 0;
-                totalMutants += data.total_mutants || data.total || 0;
-                if (!data.passed_break && !data.passed) {
+                packageMap.set(data.package, data);
+                const pkgKilled = Number(data.mutants_killed ?? data.killed ?? 0);
+                const pkgTotal = Number(data.total_mutants ?? data.total ?? 0);
+                totalKilled += pkgKilled;
+                totalMutants += pkgTotal;
+                if ((!data.passed_break && !data.passed) || pkgTotal <= 0) {
                   allPassed = false;
                 }
                 if (data.threshold_break || data.break) {
@@ -257,62 +286,46 @@ jobs:
               }
             }
 
-            const overallScore = totalMutants > 0 ? ((totalKilled / totalMutants) * 100).toFixed(2) : (packages.length > 0 ? "100.00" : "0.00");
-            const numScore = parseFloat(overallScore);
-
-            let statusLabel = '❌ FAILED';
-            if (allPassed && numScore >= 100) {
-              statusLabel = '✅ HIGH';
-            } else if (allPassed && numScore >= 98) {
-              statusLabel = '🟡 LOW';
-            } else if (allPassed && numScore >= breakThreshold) {
-              statusLabel = '🟠 WARNING';
-            } else {
-              statusLabel = '❌ FAILED';
+            const missingPackages = REQUIRED_PACKAGES.filter(name => !packageMap.has(name));
+            if (missingPackages.length > 0) {
+              console.error(`Missing required package summaries: ${missingPackages.join(', ')}`);
               allPassed = false;
             }
 
-            console.log(`Consolidated Score: ${overallScore}%`);
-            console.log(`Overall Status   : ${statusLabel}`);
-            console.log(`Passed Gate      : ${allPassed}`);
+            const passedCount = REQUIRED_PACKAGES.filter(name => {
+              const p = packageMap.get(name);
+              return p && (p.passed_break || p.passed) && Number(p.total_mutants ?? p.total ?? 0) > 0;
+            }).length;
 
-            // Append Consolidated Summary Table to Step Summary
-            let md = `\n# 🛡️ Consolidated Stryker Mutation Testing Gate\n\n`;
-            md += `| Package | Score | Killed / Total | Status |\n`;
-            md += `|---------|-------|----------------|--------|\n`;
-            for (const p of packages) {
-              md += `| **${p.package}** | **${p.mutation_score || p.score}%** | ${p.mutants_killed || p.killed}/${p.total_mutants || p.total} | ${p.status} |\n`;
+            const overallScore = totalMutants > 0 ? ((totalKilled / totalMutants) * 100).toFixed(2) : "0.00";
+            const numScore = parseFloat(overallScore);
+
+            let statusText = 'FAILED';
+            if (allPassed && passedCount === REQUIRED_PACKAGES.length && numScore >= 100) {
+              statusText = 'HIGH';
+            } else if (allPassed && passedCount === REQUIRED_PACKAGES.length && numScore >= 98) {
+              statusText = 'LOW';
+            } else if (allPassed && passedCount === REQUIRED_PACKAGES.length && numScore >= breakThreshold) {
+              statusText = 'WARNING';
+            } else {
+              statusText = 'FAILED';
+              allPassed = false;
             }
-            md += `| **OVERALL** | **${overallScore}%** | **${totalKilled}/${totalMutants}** | **${statusLabel}** |\n\n`;
-            md += `**Gate Verdict**: ${allPassed ? '✅ PASSED' : '❌ FAILED'} (Break Threshold: ≥${breakThreshold}%)\n`;
 
-            const summaryPath = process.env.GITHUB_STEP_SUMMARY;
-            if (summaryPath && fs.existsSync(path.dirname(summaryPath))) {
-              fs.appendFileSync(summaryPath, md, 'utf8');
-            }
-
-            // Post GitHub Commit Status
             const targetSha = context.sha;
             const state = allPassed ? 'success' : 'failure';
-            const description = `Score: ${overallScore}% (${packages.filter(p => p.passed_break || p.passed).length}/${packages.length} packages >= ${breakThreshold}%) - ${statusLabel}`;
+            const description = `Score: ${overallScore}% (${passedCount}/${REQUIRED_PACKAGES.length} packages >= ${breakThreshold}%) - ${statusText}`;
 
-            console.log(`Publishing commit status for ${targetSha}: state=${state}, description="${description}"`);
-
-            try {
-              await github.rest.repos.createCommitStatus({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                sha: targetSha,
-                state: state,
-                context: 'mutation-testing/stryker',
-                description: description.substring(0, 140),
-                target_url: `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`
-              });
-              console.log('✅ Successfully created commit status mutation-testing/stryker');
-            } catch (err) {
-              console.error('⚠️ Failed to create commit status:', err.message);
-            }
+            await github.rest.repos.createCommitStatus({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              sha: targetSha,
+              state: state,
+              context: 'mutation-testing/stryker',
+              description: description.substring(0, 140),
+              target_url: `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`
+            });
 
             if (!allPassed) {
-              core.setFailed(`Consolidated Stryker Mutation Testing Gate failed: score=${overallScore}%, passed=${allPassed}`);
+              core.setFailed(`Consolidated Stryker Mutation Testing Gate failed: score=${overallScore}%, passed=${passedCount}/${REQUIRED_PACKAGES.length}`);
             }

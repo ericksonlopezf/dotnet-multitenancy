@@ -18,6 +18,8 @@ namespace EricksonLopez.MultiTenancy.AspNetCore.Strategies;
 /// </summary>
 public sealed partial class HostNameTenantResolutionStrategy : ITenantResolutionStrategy
 {
+    private const string _resolvedTenantItemsKey = "__TenantResolution_ResolvedTenant";
+
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly IServiceProvider _serviceProvider;
     private readonly HostNameTenantResolutionStrategyOptions _options;
@@ -36,7 +38,7 @@ public sealed partial class HostNameTenantResolutionStrategy : ITenantResolution
     /// <param name="serviceProvider">The service provider used to resolve the tenant store.</param>
     /// <param name="options">The optional configuration options for hostname-based resolution.</param>
     /// <param name="logger">The optional logger for resolution diagnostic events.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="httpContextAccessor"/> or <paramref name="serviceProvider"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="httpContextAccessor"/> or <paramref name="serviceProvider"/> is <see langword="null"/>.</exception>
     public HostNameTenantResolutionStrategy(
         IHttpContextAccessor httpContextAccessor,
         IServiceProvider serviceProvider,
@@ -56,51 +58,69 @@ public sealed partial class HostNameTenantResolutionStrategy : ITenantResolution
         var context = _httpContextAccessor.HttpContext;
         if (context is not null)
         {
-            var host = context.Request.Host.Host.TrimEnd('.');
-            // Stryker disable once logical, block : Host name validation
-            if (string.IsNullOrEmpty(host) || IPAddress.TryParse(host, out _))
+            var rawHost = context.Request.Host.Host.TrimEnd('.');
+            if (string.IsNullOrWhiteSpace(rawHost)
+                || rawHost[0] == '.'
+                || rawHost[0] == '['
+                || rawHost.Contains("..", StringComparison.Ordinal)
+                || IPAddress.TryParse(rawHost, out _))
             {
-                // Stryker disable once string : Error description
                 return Result<TenantId>.Failure(TenantErrors.StrategyFailed(StrategyName, "Host does not match expected tenant subdomain format or tenant not found."));
             }
 
+            var host = rawHost.ToLowerInvariant();
             var subdomain = ExtractSubdomain(host);
-            if (!string.IsNullOrEmpty(subdomain))
+            if (!string.IsNullOrEmpty(subdomain) && !_options.ExcludedSubdomains.Contains(subdomain))
             {
-                var tenantStore = _serviceProvider.GetService<ITenantStore>();
-                if (tenantStore is null)
+                var lookupStore = context.RequestServices?.GetService<ITenantLookupStore>()
+                    ?? _serviceProvider.GetService<ITenantLookupStore>();
+                var tenantStore = context.RequestServices?.GetService<ITenantStore>()
+                    ?? _serviceProvider.GetService<ITenantStore>();
+
+                if (lookupStore is null && tenantStore is ITenantLookupStore storeAsLookup)
+                {
+                    lookupStore = storeAsLookup;
+                }
+
+                if (lookupStore is null && tenantStore is null)
                 {
                     return Result<TenantId>.Failure(TenantErrors.StrategyFailed(StrategyName, "ITenantStore is not registered."));
                 }
 
-                if (tenantStore is ITenantLookupStore lookupStore)
+                if (lookupStore is not null)
                 {
-                    // Stryker disable once boolean : ConfigureAwait is not verifiable
                     var result = await lookupStore.GetTenantByIdentifierAsync(subdomain, cancellationToken).ConfigureAwait(false);
                     if (result.IsSuccess)
                     {
-                        // Stryker disable once string : Stashed resolved tenant key
-                        context.Items["__TenantResolution_ResolvedTenant"] = result.Value;
+                        context.Items[_resolvedTenantItemsKey] = result.Value;
                         return Result<TenantId>.Success(result.Value.Id);
                     }
+
+                    if (result.Error.Code == "Tenant.ResolutionFailed"
+                        && tenantStore is not null
+                        && TenantId.TryCreate(subdomain.AsSpan(), out var cachedFallbackTid))
+                    {
+                        var fallbackResult = await tenantStore.GetTenantAsync(cachedFallbackTid, cancellationToken).ConfigureAwait(false);
+                        if (fallbackResult.IsSuccess)
+                        {
+                            context.Items[_resolvedTenantItemsKey] = fallbackResult.Value;
+                            return Result<TenantId>.Success(cachedFallbackTid);
+                        }
+                    }
                 }
-                else
+                else if (tenantStore is not null)
                 {
-                    // Fallback to GUID parsing for stores that do not implement ITenantLookupStore
                     if (TenantId.TryCreate(subdomain.AsSpan(), out var tenantId))
                     {
-                        // Stryker disable once boolean : ConfigureAwait is not verifiable
                         var result = await tenantStore.GetTenantAsync(tenantId, cancellationToken).ConfigureAwait(false);
                         if (result.IsSuccess)
                         {
-                            // Stryker disable once string : Stashed resolved tenant key
-                            context.Items["__TenantResolution_ResolvedTenant"] = result.Value;
+                            context.Items[_resolvedTenantItemsKey] = result.Value;
                             return Result<TenantId>.Success(tenantId);
                         }
                     }
                     else if (_logger is not null)
                     {
-                        // Stryker disable once statement, block : Diagnostics logging
                         LogFallbackGuidParsingSkipped(_logger, subdomain);
                     }
                 }
@@ -114,11 +134,15 @@ public sealed partial class HostNameTenantResolutionStrategy : ITenantResolution
     {
         if (!string.IsNullOrEmpty(_options.ExtractionPattern))
         {
-            var match = Regex.Match(host, _options.ExtractionPattern, RegexOptions.None, TimeSpan.FromMilliseconds(200));
+            var match = Regex.Match(
+                host,
+                _options.ExtractionPattern,
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+                TimeSpan.FromMilliseconds(200));
+
             if (match.Success)
             {
                 var group = match.Groups["tenant"];
-                // Stryker disable once logical : Regex named capture group validation
                 if (group.Success && !string.IsNullOrEmpty(group.Value))
                 {
                     return group.Value;
@@ -128,21 +152,17 @@ public sealed partial class HostNameTenantResolutionStrategy : ITenantResolution
 
         if (!string.IsNullOrEmpty(_options.BaseDomain))
         {
-            var baseDomain = _options.BaseDomain.TrimStart('.');
+            var baseDomain = _options.BaseDomain.TrimStart('.').TrimEnd('.');
             if (host.EndsWith(baseDomain, StringComparison.OrdinalIgnoreCase))
             {
                 var prefixLength = host.Length - baseDomain.Length;
-                // Stryker disable once logical, equality : Subdomain prefix length check
                 if (prefixLength > 1 && host[prefixLength - 1] == '.')
                 {
                     var prefix = host[..(prefixLength - 1)];
                     var segments = prefix.Split('.', StringSplitOptions.RemoveEmptyEntries);
-                    // Stryker disable once equality : Non-empty prefix segments check
                     if (segments.Length > 0)
                     {
-                        // Stryker disable once arithmetic : Subdomain index from right
                         var targetIndex = segments.Length - 1 - _options.SubdomainIndexFromRight;
-                        // Stryker disable once logical, equality : Subdomain index bounds check
                         if (targetIndex >= 0 && targetIndex < segments.Length)
                         {
                             return segments[targetIndex];
@@ -152,15 +172,14 @@ public sealed partial class HostNameTenantResolutionStrategy : ITenantResolution
             }
         }
 
-        // Default behavior: first dot split
-        ReadOnlySpan<char> hostSpan = host.AsSpan();
-        int firstDot = hostSpan.IndexOf('.');
-        // Stryker disable once equality : Positive first dot index
+        var hostSpan = host.AsSpan();
+        var firstDot = hostSpan.IndexOf('.');
         if (firstDot > 0)
         {
-            int secondDot = hostSpan.Slice(firstDot + 1).IndexOf('.');
-            bool isLocalhost = hostSpan.Slice(firstDot + 1).Equals("localhost".AsSpan(), StringComparison.OrdinalIgnoreCase);
-            if (secondDot != -1 || isLocalhost)
+            var remainder = hostSpan[(firstDot + 1)..];
+            var secondDot = remainder.IndexOf('.');
+            var isLocalhost = remainder.Equals("localhost".AsSpan(), StringComparison.OrdinalIgnoreCase);
+            if (secondDot > 0 || isLocalhost)
             {
                 return host[..firstDot];
             }

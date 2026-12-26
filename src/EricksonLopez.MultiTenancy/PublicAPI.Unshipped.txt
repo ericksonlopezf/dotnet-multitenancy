@@ -1,4 +1,8 @@
 #nullable enable
+EricksonLopez.MultiTenancy.AmbientMultiPlaneContextAccessor
+EricksonLopez.MultiTenancy.AmbientMultiPlaneContextAccessor.AmbientMultiPlaneContextAccessor(System.Func<EricksonLopez.MultiTenancy.IMultiPlaneContext!>? fallbackResolver = null) -> void
+EricksonLopez.MultiTenancy.AmbientMultiPlaneContextAccessor.BeginScope(EricksonLopez.MultiTenancy.IMultiPlaneContext! context) -> System.IDisposable!
+EricksonLopez.MultiTenancy.AmbientMultiPlaneContextAccessor.Current.get -> EricksonLopez.MultiTenancy.IMultiPlaneContext!
 EricksonLopez.MultiTenancy.AmbientTenantContextHolder
 EricksonLopez.MultiTenancy.DefaultTenantScopeFactory.CreateScope(EricksonLopez.MultiTenancy.ITenantInfo! tenant, EricksonLopez.MultiTenancy.TenantResolutionSource source = EricksonLopez.MultiTenancy.TenantResolutionSource.ExplicitScope) -> EricksonLopez.MultiTenancy.ITenantScope!
 EricksonLopez.MultiTenancy.DefaultTenantScopeFactory.DefaultTenantScopeFactory(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopeFactory) -> void
@@ -28,6 +32,41 @@ EricksonLopez.MultiTenancy.InMemoryTenantStore<TTenant>.InMemoryTenantStore(Syst
 EricksonLopez.MultiTenancy.InMemoryTenantStore<TTenant>.InMemoryTenantStore(System.Collections.Generic.IEnumerable<TTenant!>! tenants, int maxCapacity) -> void
 EricksonLopez.MultiTenancy.InMemoryTenantStore<TTenant>.TryAdd(TTenant! tenant) -> bool
 EricksonLopez.MultiTenancy.InMemoryTenantStore<TTenant>.TryRemove(EricksonLopez.MultiTenancy.TenantId tenantId) -> bool
+EricksonLopez.MultiTenancy.Jobs.IMultiTenantJobExecutor
+EricksonLopez.MultiTenancy.Jobs.IMultiTenantJobExecutor.ExecuteInControlPlaneAsync(string! jobName, System.Func<System.IServiceProvider!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! action, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+EricksonLopez.MultiTenancy.Jobs.IMultiTenantJobExecutor.ForEachActiveCompanyAsync(string! jobName, System.Func<EricksonLopez.MultiTenancy.Jobs.TenantCompanyScope, System.IServiceProvider!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! action, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+EricksonLopez.MultiTenancy.Jobs.ITenantCompanyDiscoveryService
+EricksonLopez.MultiTenancy.Jobs.ITenantCompanyDiscoveryService.GetActiveCompaniesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<EricksonLopez.MultiTenancy.Jobs.TenantCompanyScope>!>!
+EricksonLopez.MultiTenancy.Jobs.MultiTenantJobExecutor
+EricksonLopez.MultiTenancy.Jobs.MultiTenantJobExecutor.ExecuteInControlPlaneAsync(string! jobName, System.Func<System.IServiceProvider!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! action, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+EricksonLopez.MultiTenancy.Jobs.MultiTenantJobExecutor.ForEachActiveCompanyAsync(string! jobName, System.Func<EricksonLopez.MultiTenancy.Jobs.TenantCompanyScope, System.IServiceProvider!, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! action, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<int>!
+EricksonLopez.MultiTenancy.Jobs.MultiTenantJobExecutor.MultiTenantJobExecutor(Microsoft.Extensions.DependencyInjection.IServiceScopeFactory! scopeFactory, EricksonLopez.MultiTenancy.IMultiPlaneContextAccessor! contextAccessor, System.Action<string!, EricksonLopez.MultiTenancy.Jobs.TenantCompanyScope, System.Exception!>? onCompanyFailure = null) -> void
+EricksonLopez.MultiTenancy.Jobs.TenantCompanyScope
+EricksonLopez.MultiTenancy.Jobs.TenantCompanyScope.CompanyId.get -> System.Guid
+EricksonLopez.MultiTenancy.Jobs.TenantCompanyScope.Equals(EricksonLopez.MultiTenancy.Jobs.TenantCompanyScope other) -> bool
+EricksonLopez.MultiTenancy.Jobs.TenantCompanyScope.TenantCompanyScope() -> void
+EricksonLopez.MultiTenancy.Jobs.TenantCompanyScope.TenantCompanyScope(EricksonLopez.MultiTenancy.TenantId tenantId, System.Guid companyId) -> void
+EricksonLopez.MultiTenancy.Jobs.TenantCompanyScope.TenantId.get -> EricksonLopez.MultiTenancy.TenantId
+override EricksonLopez.MultiTenancy.Jobs.TenantCompanyScope.Equals(object? obj) -> bool
+override EricksonLopez.MultiTenancy.Jobs.TenantCompanyScope.GetHashCode() -> int
+static EricksonLopez.MultiTenancy.Jobs.TenantCompanyScope.operator !=(EricksonLopez.MultiTenancy.Jobs.TenantCompanyScope left, EricksonLopez.MultiTenancy.Jobs.TenantCompanyScope right) -> bool
+static EricksonLopez.MultiTenancy.Jobs.TenantCompanyScope.operator ==(EricksonLopez.MultiTenancy.Jobs.TenantCompanyScope left, EricksonLopez.MultiTenancy.Jobs.TenantCompanyScope right) -> bool
+static EricksonLopez.MultiTenancy.ServiceCollectionExtensions.AddMultiTenantJobExecutor<TDiscovery>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+EricksonLopez.MultiTenancy.MultiPlaneExecutionContext
+EricksonLopez.MultiTenancy.MultiPlaneExecutionContext.BranchId.get -> System.Guid?
+EricksonLopez.MultiTenancy.MultiPlaneExecutionContext.CompanyId.get -> System.Guid?
+EricksonLopez.MultiTenancy.MultiPlaneExecutionContext.CorrelationId.get -> string?
+EricksonLopez.MultiTenancy.MultiPlaneExecutionContext.HasCompanyContext.get -> bool
+EricksonLopez.MultiTenancy.MultiPlaneExecutionContext.HasOrganizationUnitContext.get -> bool
+EricksonLopez.MultiTenancy.MultiPlaneExecutionContext.HasTenantContext.get -> bool
+EricksonLopez.MultiTenancy.MultiPlaneExecutionContext.IsAuthenticated.get -> bool
+EricksonLopez.MultiTenancy.MultiPlaneExecutionContext.IsBackgroundExecution.get -> bool
+EricksonLopez.MultiTenancy.MultiPlaneExecutionContext.MultiPlaneExecutionContext(EricksonLopez.MultiTenancy.ExecutionPlane plane, EricksonLopez.MultiTenancy.TenantId tenantId, System.Guid? companyId = null, System.Guid? branchId = null, System.Guid? userId = null, System.Guid? servicePrincipalId = null, string? correlationId = null, bool isAuthenticated = false, bool isBackgroundExecution = false) -> void
+EricksonLopez.MultiTenancy.MultiPlaneExecutionContext.OrganizationUnitId.get -> System.Guid?
+EricksonLopez.MultiTenancy.MultiPlaneExecutionContext.Plane.get -> EricksonLopez.MultiTenancy.ExecutionPlane
+EricksonLopez.MultiTenancy.MultiPlaneExecutionContext.ServicePrincipalId.get -> System.Guid?
+EricksonLopez.MultiTenancy.MultiPlaneExecutionContext.TenantId.get -> EricksonLopez.MultiTenancy.TenantId
+EricksonLopez.MultiTenancy.MultiPlaneExecutionContext.UserId.get -> System.Guid?
 EricksonLopez.MultiTenancy.MultiTenancyHealthCheckExtensions
 EricksonLopez.MultiTenancy.PlatformAdminContext
 EricksonLopez.MultiTenancy.PlatformAdminContext.AuditReason.get -> string?
@@ -38,8 +77,11 @@ EricksonLopez.MultiTenancy.ScopedTenantContextAccessor.TenantContext.get -> Eric
 EricksonLopez.MultiTenancy.ScopedTenantContextAccessor.TenantContext.set -> void
 EricksonLopez.MultiTenancy.Stores.CachedTenantStore<TTenant>
 EricksonLopez.MultiTenancy.Stores.CachedTenantStore<TTenant>.CachedTenantStore(EricksonLopez.MultiTenancy.ITenantStore<TTenant!>! innerStore, Microsoft.Extensions.Caching.Memory.IMemoryCache! cache, Microsoft.Extensions.Options.IOptions<EricksonLopez.MultiTenancy.Stores.CachedTenantStoreOptions!>! options) -> void
+EricksonLopez.MultiTenancy.Stores.CachedTenantStore<TTenant>.GetAllStreamAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<TTenant!>!
 EricksonLopez.MultiTenancy.Stores.CachedTenantStore<TTenant>.GetTenantAsync(EricksonLopez.MultiTenancy.TenantId tenantId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<EricksonLopez.Result.Result<TTenant!>>!
 EricksonLopez.MultiTenancy.Stores.CachedTenantStore<TTenant>.GetTenantByIdentifierAsync(string! identifier, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<EricksonLopez.Result.Result<TTenant!>>!
+EricksonLopez.MultiTenancy.Stores.CachedTenantStore<TTenant>.Invalidate(EricksonLopez.MultiTenancy.TenantId tenantId) -> void
+EricksonLopez.MultiTenancy.Stores.CachedTenantStore<TTenant>.InvalidateByIdentifier(string! identifier) -> void
 EricksonLopez.MultiTenancy.Stores.CachedTenantStoreExtensions
 EricksonLopez.MultiTenancy.Stores.CachedTenantStoreOptions
 EricksonLopez.MultiTenancy.Stores.CachedTenantStoreOptions.AbsoluteExpirationRelativeToNow.get -> System.TimeSpan
@@ -47,6 +89,8 @@ EricksonLopez.MultiTenancy.Stores.CachedTenantStoreOptions.AbsoluteExpirationRel
 EricksonLopez.MultiTenancy.Stores.CachedTenantStoreOptions.CachedTenantStoreOptions() -> void
 EricksonLopez.MultiTenancy.Stores.CachedTenantStoreOptions.EnableNegativeCaching.get -> bool
 EricksonLopez.MultiTenancy.Stores.CachedTenantStoreOptions.EnableNegativeCaching.set -> void
+EricksonLopez.MultiTenancy.Stores.CachedTenantStoreOptions.EntrySize.get -> long?
+EricksonLopez.MultiTenancy.Stores.CachedTenantStoreOptions.EntrySize.set -> void
 EricksonLopez.MultiTenancy.Stores.CachedTenantStoreOptions.NegativeCacheExpirationRelativeToNow.get -> System.TimeSpan
 EricksonLopez.MultiTenancy.Stores.CachedTenantStoreOptions.NegativeCacheExpirationRelativeToNow.set -> void
 EricksonLopez.MultiTenancy.Stores.CachedTenantStoreOptions.SlidingExpiration.get -> System.TimeSpan?
@@ -55,6 +99,7 @@ EricksonLopez.MultiTenancy.Stores.HttpRemoteTenantStore<TTenant>
 EricksonLopez.MultiTenancy.Stores.HttpRemoteTenantStore<TTenant>.GetTenantAsync(EricksonLopez.MultiTenancy.TenantId tenantId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<EricksonLopez.Result.Result<TTenant!>>!
 EricksonLopez.MultiTenancy.Stores.HttpRemoteTenantStore<TTenant>.GetTenantByIdentifierAsync(string! identifier, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<EricksonLopez.Result.Result<TTenant!>>!
 EricksonLopez.MultiTenancy.Stores.HttpRemoteTenantStore<TTenant>.HttpRemoteTenantStore(System.Net.Http.HttpClient! httpClient, Microsoft.Extensions.Options.IOptions<EricksonLopez.MultiTenancy.Stores.HttpRemoteTenantStoreOptions!>! options) -> void
+EricksonLopez.MultiTenancy.Stores.HttpRemoteTenantStore<TTenant>.HttpRemoteTenantStore(System.Net.Http.HttpClient! httpClient, Microsoft.Extensions.Options.IOptions<EricksonLopez.MultiTenancy.Stores.HttpRemoteTenantStoreOptions!>! options, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TTenant!>? jsonTypeInfo = null) -> void
 EricksonLopez.MultiTenancy.Stores.HttpRemoteTenantStoreOptions
 EricksonLopez.MultiTenancy.Stores.HttpRemoteTenantStoreOptions.BaseAddress.get -> System.Uri?
 EricksonLopez.MultiTenancy.Stores.HttpRemoteTenantStoreOptions.BaseAddress.set -> void
@@ -63,6 +108,8 @@ EricksonLopez.MultiTenancy.Stores.HttpRemoteTenantStoreOptions.EndpointTemplate.
 EricksonLopez.MultiTenancy.Stores.HttpRemoteTenantStoreOptions.HttpRemoteTenantStoreOptions() -> void
 EricksonLopez.MultiTenancy.Stores.HttpRemoteTenantStoreOptions.IdentifierEndpointTemplate.get -> string!
 EricksonLopez.MultiTenancy.Stores.HttpRemoteTenantStoreOptions.IdentifierEndpointTemplate.set -> void
+EricksonLopez.MultiTenancy.Stores.HttpRemoteTenantStoreOptions.RequireHttps.get -> bool
+EricksonLopez.MultiTenancy.Stores.HttpRemoteTenantStoreOptions.RequireHttps.set -> void
 EricksonLopez.MultiTenancy.Stores.HttpRemoteTenantStoreOptions.Timeout.get -> System.TimeSpan
 EricksonLopez.MultiTenancy.Stores.HttpRemoteTenantStoreOptions.Timeout.set -> void
 EricksonLopez.MultiTenancy.TenantContext<TTenant>
@@ -72,13 +119,24 @@ EricksonLopez.MultiTenancy.TenantContext<TTenant>.Tenant.get -> TTenant?
 EricksonLopez.MultiTenancy.TenantContext<TTenant>.TenantContext(TTenant? tenant, EricksonLopez.MultiTenancy.TenantResolutionSource source = EricksonLopez.MultiTenancy.TenantResolutionSource.None) -> void
 static EricksonLopez.MultiTenancy.AmbientTenantContextHolder.Current.get -> EricksonLopez.MultiTenancy.ITenantContext?
 static EricksonLopez.MultiTenancy.AmbientTenantContextHolder.SetCurrentScoped(EricksonLopez.MultiTenancy.ITenantContext? context) -> System.IDisposable!
+static EricksonLopez.MultiTenancy.MultiPlaneExecutionContext.ForBootstrap(string? correlationId = null) -> EricksonLopez.MultiTenancy.MultiPlaneExecutionContext!
+static EricksonLopez.MultiTenancy.MultiPlaneExecutionContext.ForControlPlane(System.Guid? operatorUserId = null, string? correlationId = null, bool isAuthenticated = true, bool isBackgroundExecution = false) -> EricksonLopez.MultiTenancy.MultiPlaneExecutionContext!
+static EricksonLopez.MultiTenancy.MultiPlaneExecutionContext.ForHoldingCompany(EricksonLopez.MultiTenancy.TenantId tenantId, System.Guid companyId, System.Guid? userId = null, System.Guid? branchId = null, string? correlationId = null, bool isAuthenticated = true, bool isBackgroundExecution = false) -> EricksonLopez.MultiTenancy.MultiPlaneExecutionContext!
+static EricksonLopez.MultiTenancy.MultiPlaneExecutionContext.ForM2M(EricksonLopez.MultiTenancy.TenantId tenantId, System.Guid servicePrincipalId, System.Guid? companyId = null, System.Guid? branchId = null, string? correlationId = null, bool isAuthenticated = true, bool isBackgroundExecution = false) -> EricksonLopez.MultiTenancy.MultiPlaneExecutionContext!
+static EricksonLopez.MultiTenancy.MultiPlaneExecutionContext.ForTenant(EricksonLopez.MultiTenancy.TenantId tenantId, System.Guid? companyId = null, System.Guid? userId = null, System.Guid? branchId = null, string? correlationId = null, bool isAuthenticated = true, bool isBackgroundExecution = false) -> EricksonLopez.MultiTenancy.MultiPlaneExecutionContext!
+static EricksonLopez.MultiTenancy.MultiPlaneExecutionContext.Unauthenticated(string? correlationId = null) -> EricksonLopez.MultiTenancy.MultiPlaneExecutionContext!
 static EricksonLopez.MultiTenancy.MultiTenancyHealthCheckExtensions.AddMultiTenancyHealthCheck(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<EricksonLopez.MultiTenancy.HealthChecks.MultiTenancyHealthCheckOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static EricksonLopez.MultiTenancy.MultiTenancyHealthCheckExtensions.CreateHealthCheckRegistration(string! name = "multitenancy", Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus? failureStatus = null, System.Collections.Generic.IEnumerable<string!>? tags = null) -> Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckRegistration!
 static EricksonLopez.MultiTenancy.ServiceCollectionExtensions.AddHttpRemoteTenantStore<TTenant>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<EricksonLopez.MultiTenancy.Stores.HttpRemoteTenantStoreOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static EricksonLopez.MultiTenancy.ServiceCollectionExtensions.AddHttpRemoteTenantStore<TTenant>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Text.Json.Serialization.Metadata.JsonTypeInfo<TTenant!>! jsonTypeInfo, System.Action<EricksonLopez.MultiTenancy.Stores.HttpRemoteTenantStoreOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static EricksonLopez.MultiTenancy.ServiceCollectionExtensions.AddInMemoryTenantStore<TTenant>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<EricksonLopez.MultiTenancy.InMemoryTenantStore<TTenant!>!>? configureStore = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static EricksonLopez.MultiTenancy.ServiceCollectionExtensions.AddInMemoryTenantStore<TTenant>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Collections.Generic.IEnumerable<TTenant!>! tenants) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static EricksonLopez.MultiTenancy.ServiceCollectionExtensions.AddMultiPlaneExecutionContext(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Func<System.IServiceProvider!, EricksonLopez.MultiTenancy.IMultiPlaneContext!>? fallbackResolver = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static EricksonLopez.MultiTenancy.ServiceCollectionExtensions.AddMultiTenancy(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static EricksonLopez.MultiTenancy.ServiceCollectionExtensions.AddMultiTenancy<TTenant>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static EricksonLopez.MultiTenancy.Stores.CachedTenantStoreExtensions.AddCachedTenantStore<TTenant>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<EricksonLopez.MultiTenancy.Stores.CachedTenantStoreOptions!>? configureOptions = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
 static EricksonLopez.MultiTenancy.TenantContext.Create(EricksonLopez.MultiTenancy.ITenantInfo? tenant, EricksonLopez.MultiTenancy.TenantResolutionSource source = EricksonLopez.MultiTenancy.TenantResolutionSource.None) -> EricksonLopez.MultiTenancy.ITenantContext!
+static readonly EricksonLopez.MultiTenancy.MultiPlaneExecutionContext.Empty -> EricksonLopez.MultiTenancy.MultiPlaneExecutionContext!
 static readonly EricksonLopez.MultiTenancy.PlatformAdminContext.None -> EricksonLopez.MultiTenancy.PlatformAdminContext!
 static readonly EricksonLopez.MultiTenancy.TenantContext.Empty -> EricksonLopez.MultiTenancy.ITenantContext!
 static readonly EricksonLopez.MultiTenancy.TenantContext<TTenant>.Empty -> EricksonLopez.MultiTenancy.TenantContext<TTenant!>!

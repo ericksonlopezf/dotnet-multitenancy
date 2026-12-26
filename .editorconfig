@@ -1,3 +1,4 @@
+# Copyright © Erickson Lopez. MIT License.
 # Top-most EditorConfig file
 root = true
 
@@ -26,6 +27,8 @@ indent_size = 2
 # C# files
 [*.cs]
 indent_size = 4
+dotnet_sort_system_directives_first = true
+dotnet_separate_import_directive_groups = false
 
 # ─── Language Conventions ──────────────────────────────────────────────────
 csharp_style_var_for_built_in_types = true:suggestion
@@ -101,6 +104,16 @@ dotnet_diagnostic.CA1852.severity = none
 # Safe evaluation for test assertions and fakes
 dotnet_diagnostic.CA1859.severity = none
 dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.CA1305.severity = none
+
+# ─── Benchmark Projects Overrides ─────────────────────────────────────────
+[benchmarks/**/*.cs]
+dotnet_diagnostic.IDE1006.severity = none
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CS1591.severity = none
+dotnet_diagnostic.CA1852.severity = none
+dotnet_diagnostic.CA1305.severity = none
+dotnet_diagnostic.CA1822.severity = none
 
 # ─── Showcase Samples Overrides ───────────────────────────────────────────
 [samples/**/*.cs]
@@ -108,3 +121,4 @@ dotnet_diagnostic.IDE1006.severity = none
 dotnet_diagnostic.CS1591.severity = none
 dotnet_diagnostic.CA1707.severity = none
 dotnet_diagnostic.CA1852.severity = none
+dotnet_diagnostic.CA1305.severity = none

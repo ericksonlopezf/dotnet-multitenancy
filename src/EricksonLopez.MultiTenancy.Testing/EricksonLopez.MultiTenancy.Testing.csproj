@@ -1,16 +1,22 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <Description>Testing helpers, test doubles, and fluent builders for EricksonLopez.MultiTenancy.</Description>
-    <PackageTags>$(CommonPackageTags);testing;test-doubles;mocks;fakes;unit-testing;integration-testing;fluent-builder;native-aot</PackageTags>
+    <PackageTags>$(CommonPackageTags);testing;test-doubles;fakes;unit-testing;integration-testing;fluent-builder;native-aot</PackageTags>
     <IsAotCompatible>true</IsAotCompatible>
     <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
-    <NoWarn>$(NoWarn);IL2093;IL2073</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\EricksonLopez.MultiTenancy.Abstractions\EricksonLopez.MultiTenancy.Abstractions.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="All" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="EricksonLopez.MultiTenancy.Testing.Tests" />
+  </ItemGroup>
 </Project>
