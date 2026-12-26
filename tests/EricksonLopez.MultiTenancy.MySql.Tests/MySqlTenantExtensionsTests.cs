@@ -18,9 +18,7 @@ public class MySqlTenantExtensionsTests
     private static readonly Guid ExpectedGuid = Guid.Parse("eeeeeeee-0000-0000-0000-000000000005");
     private static readonly TenantId ExpectedTenantId = new TenantId(ExpectedGuid);
 
-    // ─────────────────────────────────────────────────────────
     // SetTenantSessionVariableAsync
-    // ─────────────────────────────────────────────────────────
 
     [Fact]
     public async Task SetTenantSessionVariableAsync_NullConnection_ThrowsArgumentNullException()
@@ -94,9 +92,7 @@ public class MySqlTenantExtensionsTests
         cmd.Parameters["Value"].DbType.Should().Be(DbType.String);
     }
 
-    // ─────────────────────────────────────────────────────────
     // ResetTenantSessionVariableAsync
-    // ─────────────────────────────────────────────────────────
 
     [Fact]
     public async Task ResetTenantSessionVariableAsync_NullConnection_ThrowsArgumentNullException()
@@ -126,9 +122,7 @@ public class MySqlTenantExtensionsTests
         cmd.CommandText.Should().Be("SET @reset_var = NULL;");
     }
 
-    // ─────────────────────────────────────────────────────────
     // BeginTenantTransactionAsync
-    // ─────────────────────────────────────────────────────────
 
     [Fact]
     public async Task BeginTenantTransactionAsync_NullConnection_ThrowsArgumentNullException()
@@ -281,6 +275,43 @@ public class MySqlTenantExtensionsTests
 
         connection.Commands.Should().ContainSingle();
         connection.Commands.Single().CommandText.Should().Be("SET @custom_var = NULL;");
+    }
+
+    [Fact]
+    public async Task UnwrapTenantTransaction_NullWrappedUnwrappedAndConcreteMySqlCommand_UnwrapsCorrectly()
+    {
+        DbTransaction nullTx = null!;
+        Action actNull = () => nullTx.UnwrapTenantTransaction();
+        actNull.Should().Throw<ArgumentNullException>().WithParameterName("transaction");
+
+        using var connection = new FakeDbConnection();
+        var context = CreateContext(ExpectedTenantId);
+        await using var wrappedTx = await connection.BeginTenantTransactionAsync(context);
+        var rawTx = connection.Transactions.Single();
+
+        wrappedTx.UnwrapTenantTransaction().Should().BeSameAs(rawTx);
+        rawTx.UnwrapTenantTransaction().Should().BeSameAs(rawTx);
+
+        using var probeConn = new MySqlCommandProbeConnection();
+        probeConn.Open();
+        await using var probeRawTx = await ((DbConnection)probeConn).BeginTransactionAsync();
+        using var sessionWrapper = new MySqlTenantSessionTransaction(
+            probeRawTx,
+            probeConn,
+            _ => Task.CompletedTask,
+            _ => { });
+        probeConn.SwitchToConcreteCommand = true;
+        Func<Task> actConcrete = () => probeConn.SetTenantSessionVariableAsync(sessionWrapper, context);
+        (await actConcrete.Should().ThrowAsync<InvalidCastException>())
+            .WithMessage("*FakeDbTransaction*");
+    }
+
+    private sealed class MySqlCommandProbeConnection : FakeDbConnection
+    {
+        public bool SwitchToConcreteCommand { get; set; }
+
+        protected override DbCommand CreateDbCommand() =>
+            SwitchToConcreteCommand ? new MySqlConnector.MySqlCommand() : base.CreateDbCommand();
     }
 
     private static ITenantContext CreateContext(TenantId id)

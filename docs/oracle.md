@@ -1,7 +1,7 @@
 # Oracle Database Multi-Tenancy Guide (VPD) — EricksonLopez.MultiTenancy
 
 > **Package:** `EricksonLopez.MultiTenancy.Oracle`  
-> **Driver:** `Oracle.ManagedDataAccess.Core`
+> **Driver:** `Oracle.ManagedDataAccess.Core` (`net10.0` — `IsAotCompatible=false` due to upstream driver reflection)
 
 ---
 
@@ -76,4 +76,4 @@ public class OracleInvoiceRepository
 
 ## 3. Connection Pool Safety
 
-Oracle pooled connections maintain `CLIENT_IDENTIFIER` until overwritten or cleared. The `ITenantTransaction` disposal mechanism executes `DBMS_SESSION.CLEAR_IDENTIFIER` on rollback or completion to guarantee zero cross-tenant contamination.
+Oracle pooled connections retain `CLIENT_IDENTIFIER` across transactions until explicitly overwritten or cleared. The `OracleTenantSessionTransaction` wrapper returned by `BeginTenantTransactionAsync` executes `DBMS_SESSION.CLEAR_IDENTIFIER` on disposal — and severs the physical `DbConnection` if clearing fails — to guarantee zero cross-tenant contamination across pooled sessions.

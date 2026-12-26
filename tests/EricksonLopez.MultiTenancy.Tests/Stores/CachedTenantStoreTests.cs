@@ -345,11 +345,43 @@ public class CachedTenantStoreTests
         untypedLookup.Should().NotBeNull();
     }
 
+    private sealed class TryGetCountingMemoryCache : IMemoryCache
+    {
+        private readonly IMemoryCache _inner;
+        private readonly Action _onThirdTryGet;
+        private int _tryGetCount;
+
+        public TryGetCountingMemoryCache(IMemoryCache inner, Action onThirdTryGet)
+        {
+            _inner = inner;
+            _onThirdTryGet = onThirdTryGet;
+        }
+
+        public ICacheEntry CreateEntry(object key) => _inner.CreateEntry(key);
+
+        public void Dispose() => _inner.Dispose();
+
+        public void Remove(object key) => _inner.Remove(key);
+
+        public bool TryGetValue(object key, out object? value)
+        {
+            if (System.Threading.Interlocked.Increment(ref _tryGetCount) == 3)
+            {
+                _onThirdTryGet();
+            }
+
+            return _inner.TryGetValue(key, out value);
+        }
+    }
+
     [Fact]
     public async Task GetTenantAsync_ConcurrentRequests_SecondCallerHitsLockCacheCheck()
     {
         var tcsFirstStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tcsSecondReachedLock = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var tcsUnblock = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var instrumentedCache = new TryGetCountingMemoryCache(_cache, () => tcsSecondReachedLock.TrySetResult(true));
+        var store = new CachedTenantStore<TenantInfo>(_innerStore, instrumentedCache, _options);
 
         _innerStore.GetTenantAsync(TestId, Arg.Any<System.Threading.CancellationToken>())
             .Returns(async _ =>
@@ -359,11 +391,16 @@ public class CachedTenantStoreTests
                 return Result<TenantInfo>.Success(_testTenant);
             });
 
-        var task1 = Task.Run(() => _cachedStore.GetTenantAsync(TestId));
+        var task1 = Task.Run(() => store.GetTenantAsync(TestId));
         await tcsFirstStarted.Task;
 
-        var task2 = Task.Run(() => _cachedStore.GetTenantAsync(TestId));
-        await Task.Delay(50);
+        var task2 = Task.Run(() => store.GetTenantAsync(TestId));
+        await tcsSecondReachedLock.Task;
+        for (var i = 0; i < 8; i++)
+        {
+            await Task.Yield();
+        }
+
         tcsUnblock.SetResult(true);
 
         var results = await Task.WhenAll(task1, task2);
@@ -376,10 +413,11 @@ public class CachedTenantStoreTests
     public async Task GetTenantByIdentifierAsync_ConcurrentRequests_SecondCallerHitsLockCacheCheck()
     {
         var innerLookup = Substitute.For<ITenantStore<TenantInfo>, ITenantLookupStore<TenantInfo>>();
-        var store = new CachedTenantStore<TenantInfo>(innerLookup, _cache, _options);
-
         var tcsFirstStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tcsSecondReachedLock = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var tcsUnblock = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var instrumentedCache = new TryGetCountingMemoryCache(_cache, () => tcsSecondReachedLock.TrySetResult(true));
+        var store = new CachedTenantStore<TenantInfo>(innerLookup, instrumentedCache, _options);
 
         ((ITenantLookupStore<TenantInfo>)innerLookup)
             .GetTenantByIdentifierAsync(TestIdentifier, Arg.Any<System.Threading.CancellationToken>())
@@ -394,7 +432,12 @@ public class CachedTenantStoreTests
         await tcsFirstStarted.Task;
 
         var task2 = Task.Run(() => store.GetTenantByIdentifierAsync(TestIdentifier));
-        await Task.Delay(50);
+        await tcsSecondReachedLock.Task;
+        for (var i = 0; i < 8; i++)
+        {
+            await Task.Yield();
+        }
+
         tcsUnblock.SetResult(true);
 
         var results = await Task.WhenAll(task1, task2);

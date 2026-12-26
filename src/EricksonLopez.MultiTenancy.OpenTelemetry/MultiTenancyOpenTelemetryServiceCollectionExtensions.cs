@@ -1,6 +1,7 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace EricksonLopez.MultiTenancy.OpenTelemetry;
 
@@ -10,17 +11,16 @@ namespace EricksonLopez.MultiTenancy.OpenTelemetry;
 public static class MultiTenancyOpenTelemetryServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers multi-tenancy OpenTelemetry tracing enrichers into the service container.
+    /// Registers multi-tenancy OpenTelemetry tracing enrichers into the service container idempotently.
     /// </summary>
     /// <param name="services">The service collection to which the enricher is registered.</param>
     /// <returns>The specified service collection for chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/>.</exception>
     public static IServiceCollection AddMultiTenancyOpenTelemetry(this IServiceCollection services)
     {
-        // Stryker disable once statement : Guard clause defensively duplicated by inner AddSingleton
         ArgumentNullException.ThrowIfNull(services);
 
-        services.AddSingleton<ITenantTraceEnricher, TenantTraceEnricher>();
+        services.TryAddSingleton<ITenantTraceEnricher, TenantTraceEnricher>();
         return services;
     }
 }

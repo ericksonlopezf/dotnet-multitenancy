@@ -16,6 +16,9 @@ public sealed class FakeTenantResolutionStrategy : ITenantResolutionStrategy
     /// <inheritdoc />
     public string StrategyName { get; }
 
+    /// <inheritdoc />
+    public TenantResolutionSource Source { get; set; } = TenantResolutionSource.None;
+
     /// <summary>
     /// Gets the number of times <see cref="ResolveTenantIdAsync"/> has been invoked.
     /// </summary>
@@ -26,7 +29,7 @@ public sealed class FakeTenantResolutionStrategy : ITenantResolutionStrategy
     /// </summary>
     /// <param name="tenantId">The tenant identifier to return upon resolution.</param>
     /// <param name="strategyName">The human-readable strategy name (default: <c>FakeStrategy</c>).</param>
-    /// <exception cref="ArgumentNullException"><paramref name="strategyName"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="strategyName"/> is <see langword="null"/>.</exception>
     public FakeTenantResolutionStrategy(TenantId tenantId, string strategyName = "FakeStrategy")
     {
         _result = tenantId;
@@ -38,7 +41,7 @@ public sealed class FakeTenantResolutionStrategy : ITenantResolutionStrategy
     /// </summary>
     /// <param name="result">The preset result to return upon resolution.</param>
     /// <param name="strategyName">The human-readable strategy name (default: <c>FakeStrategy</c>).</param>
-    /// <exception cref="ArgumentNullException"><paramref name="strategyName"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="strategyName"/> is <see langword="null"/>.</exception>
     public FakeTenantResolutionStrategy(Result<TenantId> result, string strategyName = "FakeStrategy")
     {
         _result = result;

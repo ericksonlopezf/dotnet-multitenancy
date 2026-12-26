@@ -1,7 +1,7 @@
 # Benchmark Plan & Performance Budgets — EricksonLopez.MultiTenancy
 
 > **Tool**: BenchmarkDotNet v0.15.8  
-> **Runtimes**: .NET 8.0, .NET 9.0, .NET 10.0  
+> **Runtime**: .NET 10.0 LTS  
 > **Hardware Target**: x64 Linux / Windows (Bare metal & GitHub Actions Ubuntu Runners)  
 > **Allocation Profile**: Zero unnecessary heap allocations on resolution and query hot paths  
 

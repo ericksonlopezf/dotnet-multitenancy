@@ -24,8 +24,8 @@ assignees: ["ericksonlopezf"]
 - [ ] `EricksonLopez.MultiTenancy.Testing`
 
 ### Environment
-- **Target Framework:** [.NET 8.0 / .NET 9.0 / .NET 10.0]
-- **Package Version:** [e.g. 1.0.0]
+- **Target Framework:** [.NET 10.0]
+- **Package Version:** [e.g. 3.0.0]
 - **Database / Dialect (if applicable):** [PostgreSQL 16 / SQL Server 2022 / MySQL 8.4 / MariaDB / Oracle / SQLite]
 - **Hosting / OS:** [Linux (Docker) / Windows / macOS]
 

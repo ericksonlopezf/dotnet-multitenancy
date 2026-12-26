@@ -1,0 +1,23 @@
+# Copyright © Erickson Lopez. MIT License.
+version: 2
+updates:
+  - package-ecosystem: "nuget"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    ignore:
+      - dependency-name: "Microsoft.*"
+        versions: [">= 11.0.0"]
+      - dependency-name: "System.*"
+        versions: [">= 11.0.0"]
+      - dependency-name: "Npgsql*"
+        versions: [">= 11.0.0"]
+      - dependency-name: "Microsoft.CodeAnalysis*"
+        versions: [">= 5.10.0"]
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    ignore:
+      - dependency-name: "googleapis/release-please-action"
+        versions: [">= 5.0.0"]

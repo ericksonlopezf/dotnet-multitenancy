@@ -1,5 +1,9 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
+using System.Collections.Generic;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using EricksonLopez.MultiTenancy;
@@ -27,125 +31,107 @@ public class SampleTenantSettings
     public int MaxUsers { get; set; } = 50;
 }
 
-/// <summary>
-/// Level 2 — Full Configuration: Multi-strategy resolution, per-tenant options, configuration store, cached store, and remote store.
-/// </summary>
 public static class FullConfigurationDemo
 {
     public static void ConfigureFullServices(IServiceCollection services, IConfiguration configuration)
     {
-        // 1. Core multi-tenancy registration
         services.AddMultiTenancy();
 
-        // 2. Multi-strategy resolution setup with explicit middleware options
-        //    - All five TenantResolutionMiddlewareOptions properties demonstrated
+        // Multi-strategy resolution setup with all TenantResolutionMiddlewareOptions properties
         services.AddAspNetCoreMultiTenancy(options =>
         {
-            // Fail-closed (safe by default): 404 when resolved ID not found in the store.
             options.FailOnStoreMiss = true;
-            // When true: returns RFC 7807 ProblemDetails (409) on conflict instead of throwing.
             options.WriteProblemDetailsOnConflict = true;
-            // When true: strategy names are disclosed in the conflict response (disable in production).
             options.IncludeStrategyDetailsInConflictResponse = false;
-            // When true: the JWT/cookie tenant_id claim must match the resolved tenant.
             options.ValidateAuthenticatedPrincipalTenantClaim = true;
-            // The claim type used to identify the tenant in the authenticated principal.
+            options.RejectInactiveTenants = true;
+            options.RequireTenant = false;
+            options.AllowSuperAdminCrossTenantOverride = false;
+            options.SuperAdminRole = "SuperAdmin";
             options.TenantClaimType = "tenant_id";
         });
 
-        // 3. Internal header resolution (authenticated with gateway secret)
-        services.AddInternalHeaderTenantResolution("gateway-secret-token");
+        // Ephemeral cryptographic gateway secret generated at runtime (never hardcode secrets)
+        var ephemeralGatewaySecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        services.AddInternalHeaderTenantResolution(ephemeralGatewaySecret);
 
-        // 4. Subdomain-based host resolution with explicit HostNameTenantResolutionStrategyOptions
         services.AddHostNameTenantStrategy(opts =>
         {
-            // Strip base domain so "acme.platform.example.com" → extracts "acme"
             opts.BaseDomain = "platform.example.com";
-            // SubdomainIndexFromRight: 0 = immediate segment before BaseDomain
             opts.SubdomainIndexFromRight = 0;
-            // Optional regex with named capture group to extract tenant from complex hostnames
-            opts.ExtractionPattern = null; // e.g. @"(?<tenant>[a-z0-9\-]+)\.platform\.example\.com"
+            opts.ExtractionPattern = null;
+            opts.ExcludedSubdomains.Add("www");
         });
 
-        // 5. Route-based resolution (e.g. /api/tenants/{tenantId}/...)
         services.AddRouteTenantStrategy("tenantId");
-
-        // 6. Base path segment resolution (e.g. /acme-corp/api/v1/...)
         services.AddBasePathStrategy(segmentIndex: 0);
-
-        // 7. Static tenant strategy (for single-tenant fallback, tests, or fixed routing)
         services.AddStaticTenantStrategy(SeedTenants.AcmeId);
+        services.AddDelegateTenantStrategy(_ =>
+            ValueTask.FromResult(Result<TenantId>.Failure(TenantErrors.StrategyFailed("Delegate", "No delegate parameter"))));
 
-        // 8. Custom delegate strategy
-        services.AddDelegateTenantStrategy(cancellationToken =>
-        {
-            // Custom resolution logic (e.g. query param fallback)
-            return ValueTask.FromResult(Result<TenantId>.Failure(TenantErrors.StrategyFailed("Delegate", "No delegate parameter")));
-        });
-
-        // 9. Per-tenant isolated options — Overload 1 (no configure action)
+        // Per-tenant isolated options — all 4 overloads
         services.AddPerTenantOptions<SampleTenantSettings, TenantInfo>();
-
-        // 9a. Per-tenant options — Overload 2 (with Action<TOptions, TTenant> configure action)
         services.AddPerTenantOptions<SampleTenantSettings, TenantInfo>((settingsOptions, tenant) =>
         {
-            // Customize options based on the active tenant's metadata
             settingsOptions.DefaultCurrency = tenant.Properties.TryGetValue("Currency", out var cur) ? cur : "USD";
             settingsOptions.MaxUsers = tenant.IsActive ? 100 : 0;
         });
-
-        // 9b. Per-tenant options — Overload 3 (with Action<TenantOptionsCacheOptions>)
         services.AddPerTenantOptions<SampleTenantSettings, TenantInfo>(cache =>
         {
-            // Max number of cached tenant options instances before LRU eviction
             cache.MaxCapacity = 500;
-            // Throw TenantNotFoundException when resolving options with no tenant in scope
             cache.ThrowOnMissingTenant = false;
         });
-
-        // 9c. Per-tenant options — Overload 4 (both cache options and configure action)
         services.AddPerTenantOptions<SampleTenantSettings, TenantInfo>(
             configureCache: cache => { cache.MaxCapacity = 1000; },
             configureOptions: (settingsOptions, tenant) => { settingsOptions.MaxUsers = 500; });
 
-        // 10. Per-tenant authentication — Overload 1 (no configure action)
+        // Per-tenant authentication — both overloads + IsolateCookieNamesPerTenant
         services.AddPerTenantAuthentication<TenantInfo>();
-
-        // 10a. Per-tenant authentication — Overload 2 (with DefaultSchemeSelector for dynamic scheme per tenant)
         services.AddPerTenantAuthentication<TenantInfo>(authOpts =>
         {
-            // Route different authentication schemes to different tenants
+            authOpts.IsolateCookieNamesPerTenant = true;
             authOpts.DefaultSchemeSelector = tenant =>
                 tenant.Properties.TryGetValue("AuthScheme", out var scheme) ? scheme : "Cookies";
         });
 
-        // 11. Store configuration from appsettings.json section
+        // Configuration store
         services.AddConfigurationTenantStore<TenantInfo>(options =>
         {
             var section = configuration.GetSection("MultiTenancy:Tenants");
-            var tenants = section.Get<System.Collections.Generic.List<TenantInfo>>() ?? new();
+            var tenants = new List<TenantInfo>();
+            foreach (var child in section.GetChildren())
+            {
+                if (TenantId.TryCreate(child["Id"], out var id) && child["Name"] is { Length: > 0 } name)
+                {
+                    tenants.Add(new TenantInfo(id, name, child["ConnectionString"], bool.TryParse(child["IsActive"], out var active) && active));
+                }
+            }
+
             options.Tenants = tenants;
         });
 
-        // 12. Memory Cache decorator over the registered ITenantStore
+        // Memory Cache decorator
         services.AddMemoryCache();
         services.AddCachedTenantStore<TenantInfo>(options =>
         {
             options.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
             options.SlidingExpiration = TimeSpan.FromMinutes(2);
-            // Negative caching prevents repeated store lookups for non-existent tenant IDs
             options.EnableNegativeCaching = true;
             options.NegativeCacheExpirationRelativeToNow = TimeSpan.FromSeconds(30);
+            options.EntrySize = 1;
         });
 
-        // 13. Remote HTTP store configuration (demonstration setup)
-        services.AddHttpRemoteTenantStore<TenantInfo>(options =>
-        {
-            options.BaseAddress = new Uri("https://tenant-service.internal");
-            options.EndpointTemplate = "/api/v1/tenants/{0}";
-            options.IdentifierEndpointTemplate = "/api/v1/tenants/by-identifier/{0}";
-            options.Timeout = TimeSpan.FromSeconds(3);
-        });
+        // Remote HTTP store (Native AOT JsonTypeInfo overload + default overload)
+        services.AddHttpRemoteTenantStore<TenantInfo>(
+            ShowcaseJsonContext.Default.TenantInfo,
+            options =>
+            {
+                options.BaseAddress = new Uri("https://tenant-service.internal");
+                options.EndpointTemplate = "/api/v1/tenants/{0}";
+                options.IdentifierEndpointTemplate = "/api/v1/tenants/by-identifier/{0}";
+                options.RequireHttps = true;
+                options.Timeout = TimeSpan.FromSeconds(3);
+            });
     }
 
     public static void MapConfigurationEndpoints(WebApplication app)
@@ -167,5 +153,58 @@ public static class FullConfigurationDemo
                 Settings = settings
             });
         });
+    }
+
+    public static async Task RunConfigurationVerificationAsync(CancellationToken ct = default)
+    {
+        Console.WriteLine("=== Level 2: Full Configuration & AOT Serialization ===");
+
+        var inMemConfig = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["MultiTenancy:Tenants:0:Id"] = SeedTenants.AcmeId.ToString(),
+                ["MultiTenancy:Tenants:0:Name"] = "acme-corp",
+                ["MultiTenancy:Tenants:0:IsActive"] = "true"
+            })
+            .Build();
+
+        var services = new ServiceCollection();
+        ConfigureFullServices(services, inMemConfig);
+
+        // Also exercise the non-JsonTypeInfo AddHttpRemoteTenantStore overload on a separate collection
+        var fallbackServices = new ServiceCollection();
+        fallbackServices.AddHttpRemoteTenantStore<TenantInfo>(opts => opts.BaseAddress = new Uri("https://tenant-service.internal"));
+
+        // Direct HttpRemoteTenantStore construction (both constructors) without network I/O
+        using var dummyClient = new HttpClient();
+        var remoteOpts = Microsoft.Extensions.Options.Options.Create(new HttpRemoteTenantStoreOptions
+        {
+            BaseAddress = new Uri("https://tenant-service.internal"),
+            RequireHttps = true
+        });
+        _ = new HttpRemoteTenantStore<TenantInfo>(dummyClient, remoteOpts);
+        _ = new HttpRemoteTenantStore<TenantInfo>(dummyClient, remoteOpts, ShowcaseJsonContext.Default.TenantInfo);
+
+        // ConfigurationTenantStore lifecycle + Dispose()
+        var cfgMonitor = new StaticOptionsMonitor<MultiTenancyOptions<TenantInfo>>(
+            new MultiTenancyOptions<TenantInfo> { Tenants = [SeedTenants.CreateAcme()] });
+        using var cfgStore = new ConfigurationTenantStore<TenantInfo>(cfgMonitor);
+        var cfgRes = await cfgStore.GetTenantByIdentifierAsync("acme-corp", ct);
+        if (cfgRes.IsFailure)
+        {
+            throw new InvalidOperationException("ConfigurationTenantStore lookup failed.");
+        }
+
+        // Native AOT JSON serialization of TenantInfo & SampleTenantSettings
+        var acmeJson = JsonSerializer.Serialize(SeedTenants.CreateAcme(), ShowcaseJsonContext.Default.TenantInfo);
+        var settingsJson = JsonSerializer.Serialize(new SampleTenantSettings { DefaultCurrency = "EUR", MaxUsers = 250 }, ShowcaseJsonContext.Default.SampleTenantSettings);
+        Console.WriteLine($"Configured AOT TenantInfo bytes={acmeJson.Length}, Settings bytes={settingsJson.Length}");
+    }
+
+    private sealed class StaticOptionsMonitor<T>(T currentValue) : IOptionsMonitor<T>
+    {
+        public T CurrentValue => currentValue;
+        public T Get(string? name) => currentValue;
+        public IDisposable? OnChange(Action<T, string?> listener) => null;
     }
 }

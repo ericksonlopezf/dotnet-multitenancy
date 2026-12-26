@@ -21,14 +21,14 @@ CREATE POLICY tenant_isolation ON invoices
     AS RESTRICTIVE
     FOR ALL
     TO app_user
-    USING (tenant_id = current_setting('app.current_tenant_id', true)::uuid)
-    WITH CHECK (tenant_id = current_setting('app.current_tenant_id', true)::uuid);
+    USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid)
+    WITH CHECK (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid);
 ```
 
 ### Policy Invariants:
-1. **`AS RESTRICTIVE`:** Guarantees that this policy must be satisfied in conjunction with any additional permissive policies.
+1. **`AS RESTRICTIVE`:** Guarantees that this policy must be satisfied in conjunction with any additional permissive policies (remember PostgreSQL also requires at least one `PERMISSIVE` policy on the table so rows matching both policies are visible).
 2. **`USING` & `WITH CHECK`:** The `USING` clause restricts row visibility for `SELECT`, `UPDATE`, and `DELETE`. The `WITH CHECK` clause validates data written during `INSERT` and `UPDATE`. Both must match.
-3. **Missing Setting Safety:** `current_setting('app.current_tenant_id', true)` uses the `missing_ok = true` parameter. If the setting is unset (NULL), the expression evaluates to `NULL` (blocking all row access) rather than throwing an unhandled database exception.
+3. **Missing & Pooled Reset Safety (`NULLIF(..., '')`):** `current_setting('app.current_tenant_id', true)` uses `missing_ok = true`, returning `NULL` before a custom GUC has ever been defined in a backend process, and returning an **empty string `''`** once a pooled backend connection has executed `SET LOCAL` / `set_config(..., true)` and committed or rolled back. Wrapping with `NULLIF(..., '')::uuid` safely normalizes both `NULL` and `''` to `NULL` (evaluating `tenant_id = NULL` as `UNKNOWN` and returning `0` rows fail-closed) instead of throwing `22P02: invalid input syntax for type uuid: ""`.
 
 ---
 

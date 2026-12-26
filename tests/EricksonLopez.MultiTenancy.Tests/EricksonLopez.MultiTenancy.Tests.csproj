@@ -1,12 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <IsAotCompatible>false</IsAotCompatible>
     <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
-    <NoWarn>$(NoWarn);CA1707;CA1852;CS1718;CA1859;IL2026;IL3050</NoWarn>
+    <NoWarn>$(NoWarn);CA1707;CA1852;CS1718;CA1859;CA1861</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

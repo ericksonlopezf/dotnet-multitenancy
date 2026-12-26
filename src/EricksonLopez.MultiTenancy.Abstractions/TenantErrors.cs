@@ -1,4 +1,5 @@
 // Copyright © Erickson Lopez. MIT License.
+using System;
 using EricksonLopez.Result;
 
 namespace EricksonLopez.MultiTenancy;
@@ -8,6 +9,8 @@ namespace EricksonLopez.MultiTenancy;
 /// </summary>
 public static class TenantErrors
 {
+    internal const int _maxReflectedIdentifierLength = 64;
+
     /// <summary>
     /// Creates an error indicating that the specified tenant was not found in storage.
     /// </summary>
@@ -36,7 +39,7 @@ public static class TenantErrors
     /// <param name="value">The invalid identifier string representation.</param>
     /// <returns>An <see cref="Error"/> representing the invalid identifier condition.</returns>
     public static Error InvalidId(string? value) =>
-        Error.Validation("Tenant.InvalidId", $"'{value ?? string.Empty}' is not a valid tenant identifier.");
+        Error.Validation("Tenant.InvalidId", $"'{SanitizeUntrustedValue(value)}' is not a valid tenant identifier.");
 
     /// <summary>
     /// Creates an error indicating that a tenant resolution strategy failed to execute or extract an identifier.
@@ -48,4 +51,35 @@ public static class TenantErrors
         Error.Failure("Tenant.ResolutionFailed", string.IsNullOrWhiteSpace(reason)
             ? $"Resolution strategy '{strategyName}' failed to resolve a tenant."
             : $"Resolution strategy '{strategyName}' failed: {reason}");
+
+    internal static string SanitizeUntrustedValue(string? value) =>
+        SanitizeUntrustedSpan(value.AsSpan());
+
+    internal static string SanitizeUntrustedSpan(ReadOnlySpan<char> value)
+    {
+        if (value.IsEmpty)
+        {
+            return string.Empty;
+        }
+
+        var truncated = value.Length > _maxReflectedIdentifierLength;
+        var prefixLength = truncated ? _maxReflectedIdentifierLength - 3 : value.Length;
+        var slice = value[..prefixLength];
+
+        Span<char> buffer = stackalloc char[truncated ? _maxReflectedIdentifierLength : prefixLength];
+        for (var i = 0; i < slice.Length; i++)
+        {
+            var c = slice[i];
+            buffer[i] = char.IsControl(c) ? '?' : c;
+        }
+
+        if (truncated)
+        {
+            buffer[prefixLength] = '.';
+            buffer[prefixLength + 1] = '.';
+            buffer[prefixLength + 2] = '.';
+        }
+
+        return new string(buffer);
+    }
 }

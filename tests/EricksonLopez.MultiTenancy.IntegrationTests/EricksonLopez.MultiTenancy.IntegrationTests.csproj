@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <IsAotCompatible>false</IsAotCompatible>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CA1001;CA1707;CA1852;CS1718;CA1859</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="Microsoft.Extensions.Caching.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Testcontainers" />
+    <PackageReference Include="Testcontainers.MsSql" />
+    <PackageReference Include="Testcontainers.MySql" />
+    <PackageReference Include="Testcontainers.Oracle" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Testcontainers.Redis" />
+    <PackageReference Include="StackExchange.Redis" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy.Abstractions\EricksonLopez.MultiTenancy.Abstractions.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy\EricksonLopez.MultiTenancy.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy.Caching\EricksonLopez.MultiTenancy.Caching.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy.MariaDb\EricksonLopez.MultiTenancy.MariaDb.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy.MySql\EricksonLopez.MultiTenancy.MySql.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy.Oracle\EricksonLopez.MultiTenancy.Oracle.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy.PostgreSql\EricksonLopez.MultiTenancy.PostgreSql.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy.Sqlite\EricksonLopez.MultiTenancy.Sqlite.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy.SqlServer\EricksonLopez.MultiTenancy.SqlServer.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy.Testing\EricksonLopez.MultiTenancy.Testing.csproj" />
+  </ItemGroup>
+
+</Project>

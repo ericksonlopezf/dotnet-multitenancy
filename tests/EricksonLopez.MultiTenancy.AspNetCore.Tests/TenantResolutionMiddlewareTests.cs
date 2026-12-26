@@ -520,12 +520,16 @@ public class TenantResolutionMiddlewareTests
     public async Task InvokeAsync_PreFetchedTenantInItems_ReusesTenantWithoutStoreLookup()
     {
         var middleware = CreateMiddleware();
-        var strategy = Substitute.For<ITenantResolutionStrategy>();
-        strategy.ResolveTenantIdAsync(Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(Result<TenantId>.Success(AlphaTenantId)));
-
         var preFetchedTenant = new TenantInfo { Id = AlphaTenantId, Name = "PreFetched" };
         var context = new DefaultHttpContext();
-        context.Items["__TenantResolution_ResolvedTenant"] = preFetchedTenant;
+
+        var strategy = Substitute.For<ITenantResolutionStrategy>();
+        strategy.ResolveTenantIdAsync(Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                context.Items["__TenantResolution_ResolvedTenant"] = preFetchedTenant;
+                return ValueTask.FromResult(Result<TenantId>.Success(AlphaTenantId));
+            });
 
         var store = Substitute.For<ITenantStore>();
         var accessor = Substitute.For<ITenantContextAccessor>();
@@ -535,6 +539,82 @@ public class TenantResolutionMiddlewareTests
         await store.DidNotReceive().GetTenantAsync(Arg.Any<TenantId>(), Arg.Any<CancellationToken>());
         accessor.TenantContext.Should().NotBeNull();
         accessor.TenantContext!.Tenant.Should().BeSameAs(preFetchedTenant);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_PreExistingPoisonedItemBeforeMiddleware_IsScrubbedAndQueriesStore()
+    {
+        var middleware = CreateMiddleware();
+        var poisonedTenant = new TenantInfo { Id = AlphaTenantId, Name = "PoisonedPreExisting" };
+        var authenticTenant = new TenantInfo { Id = AlphaTenantId, Name = "AuthenticFromStore" };
+        var context = new DefaultHttpContext();
+        context.Items["__TenantResolution_ResolvedTenant"] = poisonedTenant;
+
+        var strategy = Substitute.For<ITenantResolutionStrategy>();
+        strategy.ResolveTenantIdAsync(Arg.Any<CancellationToken>())
+            .Returns(ValueTask.FromResult(Result<TenantId>.Success(AlphaTenantId)));
+
+        var store = Substitute.For<ITenantStore>();
+        store.GetTenantAsync(AlphaTenantId, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result<ITenantInfo>.Success(authenticTenant)));
+        var accessor = new ScopedTenantContextAccessor();
+
+        await middleware.InvokeAsync(context, new[] { strategy }, store, accessor);
+
+        await store.Received(1).GetTenantAsync(AlphaTenantId, Arg.Any<CancellationToken>());
+        accessor.TenantContext.Should().NotBeNull();
+        accessor.TenantContext!.Tenant.Should().BeSameAs(authenticTenant);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_AuthenticatedUser_WithMismatchedCompanyIdClaim_Returns403Forbidden()
+    {
+        var middleware = CreateMiddleware();
+        var strategy = Substitute.For<ITenantResolutionStrategy>();
+        strategy.Source.Returns(TenantResolutionSource.Header);
+        strategy.ResolveTenantIdAsync(Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(Result<TenantId>.Success(AlphaTenantId)));
+
+        var user = new ClaimsPrincipal(new ClaimsIdentity(new[]
+        {
+            new Claim("company_id", "bbbbbbbb-0000-0000-0000-000000000002")
+        }, "TestAuth"));
+
+        var context = new DefaultHttpContext { User = user };
+        context.Response.Body = new MemoryStream();
+
+        var store = Substitute.For<ITenantStore>();
+        var accessor = Substitute.For<ITenantContextAccessor>();
+
+        await middleware.InvokeAsync(context, new[] { strategy }, store, accessor);
+
+        context.Response.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+        accessor.DidNotReceive().TenantContext = Arg.Any<ITenantContext>();
+    }
+
+    [Fact]
+    public async Task InvokeAsync_SuperAdminRole_AllowsCrossTenantHeaderOverride()
+    {
+        var middleware = CreateMiddleware();
+        var strategy = Substitute.For<ITenantResolutionStrategy>();
+        strategy.Source.Returns(TenantResolutionSource.Header);
+        strategy.ResolveTenantIdAsync(Arg.Any<CancellationToken>()).Returns(ValueTask.FromResult(Result<TenantId>.Success(AlphaTenantId)));
+
+        var user = new ClaimsPrincipal(new ClaimsIdentity(new[]
+        {
+            new Claim("company_id", "bbbbbbbb-0000-0000-0000-000000000002"),
+            new Claim(ClaimTypes.Role, "SuperAdmin")
+        }, "TestAuth"));
+
+        var context = new DefaultHttpContext { User = user };
+        var tenantInfo = new TenantInfo(AlphaTenantId, "Alpha");
+        var store = Substitute.For<ITenantStore>();
+        store.GetTenantAsync(AlphaTenantId, Arg.Any<CancellationToken>()).Returns(Task.FromResult(Result<ITenantInfo>.Success(tenantInfo)));
+        var accessor = Substitute.For<ITenantContextAccessor>();
+
+        await middleware.InvokeAsync(context, new[] { strategy }, store, accessor);
+
+        context.Response.StatusCode.Should().Be(StatusCodes.Status200OK);
+        accessor.Received(1).TenantContext = Arg.Is<ITenantContext>(ctx => ctx.RequiredTenant.Id == AlphaTenantId);
     }
 
     private static TenantResolutionMiddleware CreateMiddleware(

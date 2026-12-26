@@ -19,7 +19,7 @@ public static class PostgreSqlTenantStoreExtensions
     /// <param name="services">The service collection to which the store is registered.</param>
     /// <param name="configure">The action to configure store options.</param>
     /// <returns>The specified service collection for chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="configure"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="configure"/> is <see langword="null"/>.</exception>
     public static IServiceCollection AddPostgreSqlTenantStore(
         this IServiceCollection services,
         Action<PostgreSqlTenantStoreOptions> configure)
@@ -38,8 +38,8 @@ public static class PostgreSqlTenantStoreExtensions
     /// <param name="services">The service collection to which the store is registered.</param>
     /// <param name="connectionString">The PostgreSQL database connection string.</param>
     /// <returns>The specified service collection for chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/></exception>
-    /// <exception cref="ArgumentException"><paramref name="connectionString"/> is <see langword="null"/>, empty, or consists only of white-space characters</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="connectionString"/> is <see langword="null"/>, empty, or consists only of white-space characters.</exception>
     public static IServiceCollection AddPostgreSqlTenantStore(
         this IServiceCollection services,
         string connectionString)
@@ -65,7 +65,7 @@ public static class PostgreSqlTenantStoreExtensions
     /// <param name="configure">The action to configure store options.</param>
     /// <param name="customMapper">The optional custom reader mapping delegate.</param>
     /// <returns>The specified service collection for chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="configure"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="configure"/> is <see langword="null"/>.</exception>
     public static IServiceCollection AddPostgreSqlTenantStore<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicConstructors)] TTenant>(
         this IServiceCollection services,
         Action<PostgreSqlTenantStoreOptions> configure,
@@ -102,8 +102,8 @@ public static class PostgreSqlTenantStoreExtensions
     /// <param name="connectionString">The PostgreSQL database connection string.</param>
     /// <param name="customMapper">The optional custom reader mapping delegate.</param>
     /// <returns>The specified service collection for chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/></exception>
-    /// <exception cref="ArgumentException"><paramref name="connectionString"/> is <see langword="null"/>, empty, or consists only of white-space characters</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="connectionString"/> is <see langword="null"/>, empty, or consists only of white-space characters.</exception>
     public static IServiceCollection AddPostgreSqlTenantStore<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.NonPublicConstructors)] TTenant>(
         this IServiceCollection services,
         string connectionString,

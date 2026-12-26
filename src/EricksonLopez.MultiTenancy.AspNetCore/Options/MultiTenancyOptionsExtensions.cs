@@ -1,6 +1,7 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
 using System.Diagnostics.CodeAnalysis;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -22,14 +23,16 @@ public static class MultiTenancyOptionsExtensions
     /// <typeparam name="TTenant">The concrete tenant metadata type.</typeparam>
     /// <param name="services">The service collection to which the options cache is registered.</param>
     /// <returns>The specified service collection for chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/>.</exception>
     public static IServiceCollection AddPerTenantOptions<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TOptions, TTenant>(this IServiceCollection services)
         where TOptions : class
         where TTenant : class, ITenantInfo
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        // Replace the default IOptionsMonitorCache<TOptions> with our tenant-aware version
+        services.AddOptions();
+        services.AddHttpContextAccessor();
+
         services.Replace(ServiceDescriptor.Singleton<IOptionsMonitorCache<TOptions>, TenantOptionsCache<TOptions, TTenant>>());
 
         return services;
@@ -43,26 +46,44 @@ public static class MultiTenancyOptionsExtensions
     /// <param name="services">The service collection to which the options cache is registered.</param>
     /// <param name="configureOptions">The action to configure the options using the active tenant metadata.</param>
     /// <returns>The specified service collection for chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="configureOptions"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="configureOptions"/> is <see langword="null"/>.</exception>
     public static IServiceCollection AddPerTenantOptions<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TOptions, TTenant>(
         this IServiceCollection services,
         Action<TOptions, TTenant> configureOptions)
         where TOptions : class
         where TTenant : class, ITenantInfo
     {
-        // Stryker disable once statement : Argument null guards
         ArgumentNullException.ThrowIfNull(services);
-        // Stryker disable once statement : Argument null guards
         ArgumentNullException.ThrowIfNull(configureOptions);
 
         services.AddPerTenantOptions<TOptions, TTenant>();
 
-        services.AddTransient<IConfigureOptions<TOptions>>(sp =>
+        services.AddSingleton<IConfigureOptions<TOptions>>(sp =>
         {
-            var accessor = sp.GetService<ITenantContextAccessor>();
+            var httpContextAccessor = sp.GetService<IHttpContextAccessor>();
+            ITenantContextAccessor? singletonFallbackAccessor = null;
+
+            for (var i = services.Count - 1; i >= 0; i--)
+            {
+                var descriptor = services[i];
+                if (descriptor.ServiceType == typeof(ITenantContextAccessor))
+                {
+                    if (descriptor.Lifetime == ServiceLifetime.Singleton)
+                    {
+                        singletonFallbackAccessor = sp.GetService<ITenantContextAccessor>();
+                    }
+
+                    break;
+                }
+            }
+
             return new ConfigureNamedOptions<TOptions>(null, options =>
             {
-                if (accessor?.TenantContext?.Tenant is TTenant tenant)
+                var tenantContext = httpContextAccessor?.HttpContext?.RequestServices?.GetService<ITenantContextAccessor>()?.TenantContext
+                    ?? AmbientTenantContextHolder.Current
+                    ?? singletonFallbackAccessor?.TenantContext;
+
+                if (tenantContext?.Tenant is TTenant { IsActive: true } tenant && !tenant.Id.IsEmpty)
                 {
                     configureOptions(options, tenant);
                 }
@@ -72,7 +93,6 @@ public static class MultiTenancyOptionsExtensions
         return services;
     }
 
-
     /// <summary>
     /// Configures the specified options type to be isolated and cached per tenant, and configures cache options.
     /// </summary>
@@ -81,16 +101,14 @@ public static class MultiTenancyOptionsExtensions
     /// <param name="services">The service collection to which the options cache is registered.</param>
     /// <param name="configureCache">The action to configure the tenant options cache.</param>
     /// <returns>The specified service collection for chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="configureCache"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/> or <paramref name="configureCache"/> is <see langword="null"/>.</exception>
     public static IServiceCollection AddPerTenantOptions<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TOptions, TTenant>(
         this IServiceCollection services,
         Action<TenantOptionsCacheOptions> configureCache)
         where TOptions : class
         where TTenant : class, ITenantInfo
     {
-        // Stryker disable once statement : Argument null guards
         ArgumentNullException.ThrowIfNull(services);
-        // Stryker disable once statement : Argument null guards
         ArgumentNullException.ThrowIfNull(configureCache);
 
         services.Configure(configureCache);
@@ -106,7 +124,7 @@ public static class MultiTenancyOptionsExtensions
     /// <param name="configureCache">The action to configure the tenant options cache.</param>
     /// <param name="configureOptions">The action to configure the options using the active tenant metadata.</param>
     /// <returns>The specified service collection for chaining.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="services"/>, <paramref name="configureCache"/>, or <paramref name="configureOptions"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="services"/>, <paramref name="configureCache"/>, or <paramref name="configureOptions"/> is <see langword="null"/>.</exception>
     public static IServiceCollection AddPerTenantOptions<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TOptions, TTenant>(
         this IServiceCollection services,
         Action<TenantOptionsCacheOptions> configureCache,
@@ -114,15 +132,11 @@ public static class MultiTenancyOptionsExtensions
         where TOptions : class
         where TTenant : class, ITenantInfo
     {
-        // Stryker disable once statement : Argument null guards
         ArgumentNullException.ThrowIfNull(services);
-        // Stryker disable once statement : Argument null guards
         ArgumentNullException.ThrowIfNull(configureCache);
-        // Stryker disable once statement : Argument null guards
         ArgumentNullException.ThrowIfNull(configureOptions);
 
         services.Configure(configureCache);
         return services.AddPerTenantOptions<TOptions, TTenant>(configureOptions);
     }
 }
-

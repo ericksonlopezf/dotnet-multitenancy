@@ -1,0 +1,14 @@
+#nullable enable
+EricksonLopez.MultiTenancy.Caching.TenantDistributedCacheDecorator
+EricksonLopez.MultiTenancy.Caching.TenantDistributedCacheDecorator.Get(string! key) -> byte[]?
+EricksonLopez.MultiTenancy.Caching.TenantDistributedCacheDecorator.GetAsync(string! key, System.Threading.CancellationToken token = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<byte[]?>!
+EricksonLopez.MultiTenancy.Caching.TenantDistributedCacheDecorator.Refresh(string! key) -> void
+EricksonLopez.MultiTenancy.Caching.TenantDistributedCacheDecorator.RefreshAsync(string! key, System.Threading.CancellationToken token = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+EricksonLopez.MultiTenancy.Caching.TenantDistributedCacheDecorator.Remove(string! key) -> void
+EricksonLopez.MultiTenancy.Caching.TenantDistributedCacheDecorator.RemoveAsync(string! key, System.Threading.CancellationToken token = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+EricksonLopez.MultiTenancy.Caching.TenantDistributedCacheDecorator.Set(string! key, byte[]! value, Microsoft.Extensions.Caching.Distributed.DistributedCacheEntryOptions! options) -> void
+EricksonLopez.MultiTenancy.Caching.TenantDistributedCacheDecorator.SetAsync(string! key, byte[]! value, Microsoft.Extensions.Caching.Distributed.DistributedCacheEntryOptions! options, System.Threading.CancellationToken token = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+EricksonLopez.MultiTenancy.Caching.TenantDistributedCacheDecorator.TenantDistributedCacheDecorator(Microsoft.Extensions.Caching.Distributed.IDistributedCache! innerCache, EricksonLopez.MultiTenancy.ITenantContextAccessor! tenantContextAccessor) -> void
+Microsoft.Extensions.DependencyInjection.TenantDistributedCacheServiceCollectionExtensions
+static Microsoft.Extensions.DependencyInjection.TenantDistributedCacheServiceCollectionExtensions.AddMultiTenantDistributedCache(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Microsoft.Extensions.DependencyInjection.TenantDistributedCacheServiceCollectionExtensions.AddTenantDistributedCache(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

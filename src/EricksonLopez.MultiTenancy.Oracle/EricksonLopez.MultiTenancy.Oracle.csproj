@@ -1,18 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <Description>Oracle Virtual Private Database (VPD) and Fine-Grained Access Control (FGAC) multi-tenant integration for EricksonLopez.MultiTenancy. Sets DBMS_SESSION.SET_IDENTIFIER and Oracle ClientId for tenant isolation with Oracle.ManagedDataAccess.Core and Dapper.</Description>
-    <PackageTags>$(CommonPackageTags);oracle;vpd;virtual-private-database;fgac;fine-grained-access-control;row-level-security;database-isolation;dapper;sql</PackageTags>
-    <!-- Oracle.ManagedDataAccess.Core is NOT NativeAOT compatible due to heavy internal runtime reflection -->
+    <PackageTags>$(CommonPackageTags);oracle;vpd;virtual-private-database;fgac;fine-grained-access-control;row-level-security;database-isolation;sql</PackageTags>
+    <!-- EX-AOT-PARTIAL: Oracle.ManagedDataAccess.Core is NOT NativeAOT compatible due to heavy internal runtime reflection -->
     <IsAotCompatible>false</IsAotCompatible>
     <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
-    <NoWarn>$(NoWarn);IL2026;IL3050;IL2091</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Oracle.ManagedDataAccess.Core" />
-    <PackageReference Include="Dapper" />
   </ItemGroup>
 
   <ItemGroup>
@@ -23,4 +21,7 @@
     <InternalsVisibleTo Include="EricksonLopez.MultiTenancy.Oracle.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="All" />
+  </ItemGroup>
 </Project>

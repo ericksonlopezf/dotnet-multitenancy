@@ -433,5 +433,43 @@ public class TenantOptionsCacheTests
         configureOptions.Configure(targetOptions);
         targetOptions.Value.Should().Be("TenantAcme");
     }
+
+    [Fact]
+    public void TenantOptionsCache_NullOptionsWrapper_And_AddPerTenantOptions_FallbackBranches_WorkDeterministic()
+    {
+        var httpContextAccessor = Substitute.For<IHttpContextAccessor>();
+        httpContextAccessor.HttpContext.Returns((HttpContext?)null);
+
+        // Null IOptions wrapper and IOptions with null Value
+        var cacheFromNullOptions = new TenantOptionsCache<TestOptions, TenantInfo>(
+            httpContextAccessor,
+            (IOptions<TenantOptionsCacheOptions>)null!);
+        cacheFromNullOptions.GetOrAdd("default", () => new TestOptions { Value = "Global1" }).Value.Should().Be("Global1");
+
+        var nullValueOptions = Substitute.For<IOptions<TenantOptionsCacheOptions>>();
+        nullValueOptions.Value.Returns((TenantOptionsCacheOptions)null!);
+        var cacheFromNullValue = new TenantOptionsCache<TestOptions, TenantInfo>(httpContextAccessor, nullValueOptions);
+        cacheFromNullValue.GetOrAdd("default", () => new TestOptions { Value = "Global2" }).Value.Should().Be("Global2");
+
+        // AddPerTenantOptions without IHttpContextAccessor registered and with Scoped ITenantContextAccessor (unresolved / inactive)
+        var services = new ServiceCollection();
+        services.AddScoped<ITenantContextAccessor>(_ => new TestTenantContext());
+        services.AddPerTenantOptions<TestOptions, TenantInfo>((opts, t) => opts.Value = t.Name);
+
+        using var sp = services.BuildServiceProvider();
+        var configure = sp.GetRequiredService<IConfigureOptions<TestOptions>>();
+        var unresolvedTarget = new TestOptions { Value = "Unchanged" };
+        configure.Configure(unresolvedTarget);
+        unresolvedTarget.Value.Should().Be("Unchanged");
+
+        // Inactive tenant in AmbientTenantContextHolder should NOT invoke configureOptions
+        var inactiveTenant = new TenantInfo(TenantId.NewId(), "InactiveAcme", isActive: false);
+        using (AmbientTenantContextHolder.SetCurrentScoped(new TenantContext<TenantInfo>(inactiveTenant, TenantResolutionSource.ExplicitScope)))
+        {
+            var inactiveTarget = new TestOptions { Value = "StillUnchanged" };
+            configure.Configure(inactiveTarget);
+            inactiveTarget.Value.Should().Be("StillUnchanged");
+        }
+    }
 }
 

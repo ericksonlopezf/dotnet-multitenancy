@@ -24,29 +24,42 @@ function findJsonReports(dir) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       results = results.concat(findJsonReports(full));
-    } else if (entry.name.endsWith('.json') && !entry.name.endsWith('.html.json') && !entry.name.endsWith('metadata.json') && !entry.name.startsWith('summary-')) {
+    } else if (
+      entry.name.endsWith('.json') &&
+      !entry.name.endsWith('.html.json') &&
+      !entry.name.endsWith('metadata.json') &&
+      !entry.name.startsWith('summary-')
+    ) {
       results.push(full);
     }
   }
+
+  // Sort by modification timestamp descending so index 0 is always the freshest report.
+  results.sort((a, b) => {
+    try {
+      return fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs;
+    } catch {
+      return 0;
+    }
+  });
+
   return results;
 }
 
-function main() {
-  const targetDir = process.argv[2] || 'StrykerOutput/ci';
-  const pkgName = process.argv[3] || 'MultiTenancy';
-  const configFile = process.argv[4] || 'stryker-config.json';
-
+function evaluateReport(targetDir, pkgName, configFile) {
   const thresholds = loadThresholds(configFile);
   let score = 0;
   let killed = 0;
   let total = 0;
   let foundReport = false;
+  let selectedReportPath = null;
 
   const jsonFiles = findJsonReports(targetDir);
   if (jsonFiles.length > 0) {
+    selectedReportPath = jsonFiles[0];
     try {
-      const data = JSON.parse(fs.readFileSync(jsonFiles[0], 'utf8'));
-      if (data.mutationScore !== undefined) {
+      const data = JSON.parse(fs.readFileSync(selectedReportPath, 'utf8'));
+      if (data.mutationScore !== undefined && !Number.isNaN(Number(data.mutationScore))) {
         score = Number(data.mutationScore);
       }
       const files = data.files || {};
@@ -63,18 +76,55 @@ function main() {
       }
       if (total > 0 && data.mutationScore === undefined) {
         score = Math.round((killed / total) * 10000) / 100;
+      } else if (total === 0) {
+        // Zero generated mutants cannot satisfy the quality gate.
+        score = 0;
       }
       foundReport = true;
     } catch (err) {
-      console.warn(`Error parsing ${jsonFiles[0]}: ${err.message}`);
+      console.warn(`Error parsing ${selectedReportPath}: ${err.message}`);
     }
   }
 
-  const passedGate = score >= thresholds.break && foundReport;
-  let statusLabel = '❌ FAILED';
-  if (score >= thresholds.high) statusLabel = '✅ HIGH';
-  else if (score >= thresholds.low) statusLabel = '🟡 LOW';
-  else if (score >= thresholds.break) statusLabel = '🟠 WARNING';
+  const passedGate = foundReport && total > 0 && score >= thresholds.break;
+  let statusLabel = 'FAILED';
+  if (!foundReport) {
+    statusLabel = 'FAILED (No Report)';
+  } else if (total <= 0) {
+    statusLabel = 'FAILED (0 Mutants)';
+  } else if (score >= thresholds.high) {
+    statusLabel = 'HIGH';
+  } else if (score >= thresholds.low) {
+    statusLabel = 'LOW';
+  } else if (score >= thresholds.break) {
+    statusLabel = 'WARNING';
+  }
+
+  return {
+    thresholds,
+    score,
+    killed,
+    total,
+    foundReport,
+    selectedReportPath,
+    passedGate,
+    statusLabel,
+  };
+}
+
+function main() {
+  const targetDir = process.argv[2] || 'StrykerOutput/ci';
+  const pkgName = process.argv[3] || 'MultiTenancy';
+  const configFile = process.argv[4] || 'stryker-config.json';
+
+  const {
+    thresholds,
+    score,
+    killed,
+    total,
+    passedGate,
+    statusLabel,
+  } = evaluateReport(targetDir, pkgName, configFile);
 
   const sha = process.env.GITHUB_SHA || 'unknown';
   const repo = process.env.GITHUB_REPOSITORY || '';
@@ -82,7 +132,6 @@ function main() {
   const serverUrl = process.env.GITHUB_SERVER_URL || 'https://github.com';
   const runUrl = repo && runId ? `${serverUrl}/${repo}/actions/runs/${runId}` : '';
 
-  // Save metadata artifact
   const metadata = {
     package: pkgName,
     commit_sha: sha,
@@ -101,7 +150,6 @@ function main() {
   fs.mkdirSync('StrykerOutput', { recursive: true });
   fs.writeFileSync(path.join('StrykerOutput', `summary-${pkgName}.json`), JSON.stringify(metadata, null, 2));
 
-  // Write Step Summary
   const stepSummaryPath = process.env.GITHUB_STEP_SUMMARY;
   if (stepSummaryPath) {
     const summary = `
@@ -118,7 +166,6 @@ function main() {
     fs.appendFileSync(stepSummaryPath, summary);
   }
 
-  // Set GitHub Output
   const outputPath = process.env.GITHUB_OUTPUT;
   if (outputPath) {
     fs.appendFileSync(outputPath, `score=${score}\n`);
@@ -131,4 +178,13 @@ function main() {
   console.log(`[${pkgName}] Stryker Score: ${score}% (${killed}/${total}) - ${statusLabel}`);
 }
 
-main();
+if (require.main === module) {
+  main();
+}
+
+module.exports = {
+  loadThresholds,
+  findJsonReports,
+  evaluateReport,
+  main,
+};

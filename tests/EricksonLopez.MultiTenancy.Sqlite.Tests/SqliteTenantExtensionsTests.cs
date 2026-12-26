@@ -2,6 +2,7 @@
 using System;
 using System.Data;
 using System.Data.Common;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,9 +19,7 @@ public class SqliteTenantExtensionsTests
     private static readonly Guid ExpectedGuid = Guid.Parse("bbbbbbbb-0000-0000-0000-000000000008");
     private static readonly TenantId ExpectedTenantId = new TenantId(ExpectedGuid);
 
-    // ─────────────────────────────────────────────────────────
     // SetTenantContextAsync
-    // ─────────────────────────────────────────────────────────
 
     [Fact]
     public async Task SetTenantContextAsync_NullConnection_ThrowsArgumentNullException()
@@ -69,9 +68,7 @@ public class SqliteTenantExtensionsTests
         cmd.Parameters["TenantId"].DbType.Should().Be(DbType.String);
     }
 
-    // ─────────────────────────────────────────────────────────
     // ResetTenantContextAsync
-    // ─────────────────────────────────────────────────────────
 
     [Fact]
     public async Task ResetTenantContextAsync_NullConnection_ThrowsArgumentNullException()
@@ -89,12 +86,10 @@ public class SqliteTenantExtensionsTests
         await connection.ResetTenantContextAsync();
 
         var cmd = connection.Commands.Single();
-        cmd.CommandText.Should().Be("DELETE FROM _current_tenant;");
+        cmd.CommandText.Should().Be("DROP TABLE IF EXISTS temp._current_tenant;");
     }
 
-    // ─────────────────────────────────────────────────────────
     // BeginTenantTransactionAsync
-    // ─────────────────────────────────────────────────────────
 
     [Fact]
     public async Task BeginTenantTransactionAsync_NullConnection_ThrowsArgumentNullException()
@@ -182,9 +177,7 @@ public class SqliteTenantExtensionsTests
         await act.Should().ThrowAsync<OperationCanceledException>();
     }
 
-    // ─────────────────────────────────────────────────────────
     // SqliteTenantConnectionFactory
-    // ─────────────────────────────────────────────────────────
 
     [Fact]
     public void Factory_Constructor_EmptyTemplate_ThrowsArgumentException()
@@ -284,12 +277,125 @@ public class SqliteTenantExtensionsTests
         var act = () => factory.CreateConnection(tenantInfo);
 
         // This will attempt to use reflection to create SqliteConnection.
-        // It might throw InvalidOperationException if the dll is not in the test runner context, 
+        // It might throw InvalidOperationException if the dll is not in the test runner context,
         // but let's assume it resolves via standard DI / loaded assemblies in the actual test framework.
         // For this fake test scenario, we just verify it doesn't throw null refs.
         var connection = act();
         connection.Should().NotBeNull();
         connection.ConnectionString.Should().Be($"Data Source={ExpectedGuid.ToString()}.db;");
+    }
+
+    [Fact]
+    public void DirectConnectionFactory_InstantiatesCustomDbConnection_BypassingReflection()
+    {
+        string? passedConnectionString = null;
+        var customConnection = new FakeDbConnection();
+        var factory = new SqliteTenantConnectionFactory(
+            "Data Source=tenants/{TenantId}.db",
+            connectionString =>
+            {
+                passedConnectionString = connectionString;
+                return customConnection;
+            });
+
+        var tenant = new TenantInfo(ExpectedTenantId, "Tenant1");
+        var connection = factory.CreateConnection(tenant);
+
+        connection.Should().NotBeNull();
+        connection.Should().BeSameAs(customConnection);
+        passedConnectionString.Should().Be($"Data Source=tenants/{ExpectedGuid}.db");
+    }
+
+    [Fact]
+    public void DirectConnectionFactory_WithNullDelegate_UsesReflectionFallback()
+    {
+        var factory = new SqliteTenantConnectionFactory(
+            "Data Source=tenants/{TenantId}.db",
+            null);
+
+        var tenant = new TenantInfo(ExpectedTenantId, "Tenant1");
+        var connection = factory.CreateConnection(tenant);
+
+        connection.Should().NotBeNull();
+    }
+
+    [Fact]
+    public void DirectConnectionFactory_CreatesNonexistentNestedDirectory_BeforeInvokingCustomDelegate()
+    {
+        var testRootDir = Path.Combine(Path.GetTempPath(), "elmt_sqlite_test_" + Guid.NewGuid().ToString("N"));
+        var nestedSubDir = Path.Combine(testRootDir, "nested", "sub");
+        var template = $"Data Source={nestedSubDir}/{{TenantId}}.db;";
+
+        try
+        {
+            Directory.Exists(nestedSubDir).Should().BeFalse();
+
+            var customConnection = new FakeDbConnection();
+            var factory = new SqliteTenantConnectionFactory(
+                template,
+                cs => customConnection);
+
+            var tenant = new TenantInfo(ExpectedTenantId, "NestedDirTenant");
+            var connection = factory.CreateConnection(tenant);
+
+            connection.Should().NotBeNull();
+            connection.Should().BeSameAs(customConnection);
+            Directory.Exists(nestedSubDir).Should().BeTrue("CreateConnection must ensure target nested directory exists before invoking custom factory delegate.");
+        }
+        finally
+        {
+            if (Directory.Exists(testRootDir))
+            {
+                Directory.Delete(testRootDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void DirectConnectionFactory_WithQuotedPathContainingSpaces_CreatesDirectoryWithoutQuotes()
+    {
+        var testRootDir = Path.Combine(Path.GetTempPath(), "elmt space dir " + Guid.NewGuid().ToString("N"));
+        var spacedSubDir = Path.Combine(testRootDir, "sub folder");
+        var template = $"Data Source=\"{spacedSubDir}/{{TenantId}}.db\";";
+
+        try
+        {
+            Directory.Exists(spacedSubDir).Should().BeFalse();
+
+            var customConnection = new FakeDbConnection();
+            var factory = new SqliteTenantConnectionFactory(
+                template,
+                cs => customConnection);
+
+            var tenant = new TenantInfo(ExpectedTenantId, "SpacedDirTenant");
+            var connection = factory.CreateConnection(tenant);
+
+            connection.Should().NotBeNull();
+            connection.Should().BeSameAs(customConnection);
+            Directory.Exists(spacedSubDir).Should().BeTrue("CreateConnection must strip quotes and create directory path containing spaces.");
+        }
+        finally
+        {
+            if (Directory.Exists(testRootDir))
+            {
+                Directory.Delete(testRootDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void DirectConnectionFactory_MemoryDatabase_DoesNotCreateDirectory()
+    {
+        var customConnection = new FakeDbConnection();
+        var factory = new SqliteTenantConnectionFactory(
+            "Data Source=:memory:;",
+            cs => customConnection);
+
+        var tenant = new TenantInfo(ExpectedTenantId, "TenantMemory");
+        var connection = factory.CreateConnection(tenant);
+
+        connection.Should().NotBeNull();
+        connection.Should().BeSameAs(customConnection);
     }
 
     private static ITenantContext CreateContext(TenantId id)
@@ -308,6 +414,39 @@ public class SqliteTenantExtensionsTests
 
         var act = () => connection.BeginTenantTransactionAsync(context);
         await act.Should().ThrowAsync<TenantNotFoundException>();
+    }
+
+    [Fact]
+    public async Task UnwrapTenantTransaction_NullWrappedUnwrappedAndRealInMemorySqlite_ExecutesAndCleansTempTable()
+    {
+        DbTransaction nullTx = null!;
+        Action actNull = () => nullTx.UnwrapTenantTransaction();
+        actNull.Should().Throw<ArgumentNullException>().WithParameterName("transaction");
+
+        using var fakeConn = new FakeDbConnection();
+        var context = CreateContext(ExpectedTenantId);
+        await using var fakeWrappedTx = await fakeConn.BeginTenantTransactionAsync(context);
+        var fakeRawTx = fakeConn.Transactions.Single();
+
+        fakeWrappedTx.UnwrapTenantTransaction().Should().BeSameAs(fakeRawTx);
+        fakeRawTx.UnwrapTenantTransaction().Should().BeSameAs(fakeRawTx);
+
+        await using var realSqlite = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:");
+        await realSqlite.OpenAsync();
+        await using (var realTenantTx = await realSqlite.BeginTenantTransactionAsync(context))
+        {
+            await using var cmd = realSqlite.CreateCommand();
+            cmd.Transaction = (Microsoft.Data.Sqlite.SqliteTransaction)realTenantTx.UnwrapTenantTransaction();
+            cmd.CommandText = "SELECT tenant_id FROM _current_tenant;";
+            var observedTenant = (string?)await cmd.ExecuteScalarAsync();
+            observedTenant.Should().Be(ExpectedGuid.ToString());
+            await realTenantTx.CommitAsync();
+        }
+
+        await using var checkCmd = realSqlite.CreateCommand();
+        checkCmd.CommandText = "SELECT COUNT(*) FROM sqlite_temp_master WHERE type='table' AND name='_current_tenant';";
+        var countAfterDispose = Convert.ToInt64(await checkCmd.ExecuteScalarAsync());
+        countAfterDispose.Should().Be(0L);
     }
 
     private sealed class ThrowingRollbackConnection : FakeDbConnection

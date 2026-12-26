@@ -18,9 +18,7 @@ public sealed class TestingPackageTests
     private static readonly Guid ExpectedGuid = Guid.Parse("bbbbbbbb-0000-0000-0000-000000000002");
     private static readonly TenantId ExpectedTenantId = new(ExpectedGuid);
 
-    // ==========================================
     // TestTenantContext Tests
-    // ==========================================
 
     [Fact]
     public void TestTenantContext_DefaultConstructor_ShouldBeUnresolved()
@@ -72,13 +70,22 @@ public sealed class TestingPackageTests
     }
 
     [Fact]
-    public void TestTenantContext_TenantInactive_RequiredTenantThrowsTenantInactiveException()
+    public void TestTenantContext_TenantInactive_IsResolvedFalseAndRequiredTenantThrowsTenantInactiveException()
     {
         var tenant = new TenantInfo(ExpectedTenantId, "InactiveTenant", isActive: false);
         var context = new TestTenantContext(tenant);
 
+        context.IsResolved.Should().BeFalse();
         var act = () => _ = context.RequiredTenant;
         act.Should().Throw<TenantInactiveException>();
+
+        var emptyAndInactive = new TestTenantContext(new TenantInfo(TenantId.Empty, "EmptyInactive", isActive: false));
+        emptyAndInactive.IsResolved.Should().BeFalse();
+        var actEmptyFirst = () => _ = emptyAndInactive.RequiredTenant;
+        actEmptyFirst.Should().Throw<TenantNotFoundException>();
+
+        var actCreateNull = () => TestTenantContext.Create(null!);
+        actCreateNull.Should().Throw<ArgumentNullException>();
     }
 
     [Theory]
@@ -140,9 +147,7 @@ public sealed class TestingPackageTests
         context.Source.Should().Be(TenantResolutionSource.None);
     }
 
-    // ==========================================
     // TenantContextBuilder Tests
-    // ==========================================
 
     [Fact]
     public void TenantContextBuilder_DefaultValues_ShouldHaveTestTenantName()
@@ -251,9 +256,7 @@ public sealed class TestingPackageTests
         context.Tenant!.IsActive.Should().BeFalse();
     }
 
-    // ==========================================
     // FakeTenantResolutionStrategy Tests
-    // ==========================================
 
     [Fact]
     public void FakeTenantResolutionStrategy_ConstructorTenantId_NullStrategyName_ThrowsArgumentNullException()
@@ -311,9 +314,7 @@ public sealed class TestingPackageTests
         strategy.InvocationCount.Should().Be(3);
     }
 
-    // ==========================================
     // FakeTenantStore Tests
-    // ==========================================
 
     [Fact]
     public void FakeTenantStore_ConstructorNullCollection_ThrowsArgumentNullException()
@@ -364,9 +365,7 @@ public sealed class TestingPackageTests
         removedResult.IsFailure.Should().BeTrue();
     }
 
-    // ==========================================
     // FakeTenantStore<TTenant> Tests
-    // ==========================================
 
     [Fact]
     public void FakeTenantStore_Generic_ConstructorNullCollection_ThrowsArgumentNullException()
@@ -418,9 +417,7 @@ public sealed class TestingPackageTests
         nonGenericFailure.Error.Code.Should().Be(TenantErrors.NotFound(missingId).Code);
     }
 
-    // ==========================================
     // FakeDbInfrastructure Tests
-    // ==========================================
 
     [Fact]
     public async Task FakeDbConnection_OpenAndClose_TracksStateAndCommands()
@@ -1043,6 +1040,139 @@ public sealed class TestingPackageTests
 
         var actRollback = () => tx3.RollbackAsync(cts.Token);
         await actRollback.Should().ThrowAsync<OperationCanceledException>();
+
+        // MT-TEST-0002: synchronous Dispose() must set IsDisposed = true
+        tx3.Dispose();
+        tx3.IsDisposed.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task MT_TEST_0002_And_0003_FakeStoresStreamingFakeStrategySourceAndFakeConnectionDisposeAndRecordCommands()
+    {
+        // FakeTenantResolutionStrategy.Source property coverage
+        var strategy = new FakeTenantResolutionStrategy(ExpectedTenantId)
+        {
+            Source = TenantResolutionSource.Host
+        };
+        strategy.Source.Should().Be(TenantResolutionSource.Host);
+
+        // FakeTenantStore GetAllStreamAsync + cancellation
+        var t1 = new TenantInfo(ExpectedTenantId, "Stream1");
+        var t2 = new TenantInfo(TenantId.NewId(), "Stream2");
+        var untypedStore = new FakeTenantStore(new ITenantInfo[] { t1, t2 });
+        var untypedStreamed = new List<ITenantInfo>();
+        await foreach (var t in untypedStore.GetAllStreamAsync())
+        {
+            untypedStreamed.Add(t);
+        }
+        untypedStreamed.Should().HaveCount(2);
+
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        var actUntypedGet = () => untypedStore.GetTenantAsync(ExpectedTenantId, cts.Token);
+        await actUntypedGet.Should().ThrowAsync<OperationCanceledException>();
+        var actUntypedStream = async () =>
+        {
+            await foreach (var _ in untypedStore.GetAllStreamAsync(cts.Token))
+            {
+            }
+        };
+        await actUntypedStream.Should().ThrowAsync<OperationCanceledException>();
+
+        // FakeTenantStore<TTenant> RemoveTenant + GetAllStreamAsync (typed & untyped) + cancellation
+        var typedStore = new FakeTenantStore<TenantInfo>(new[] { t1, t2 });
+        var typedStreamed = new List<TenantInfo>();
+        await foreach (var t in typedStore.GetAllStreamAsync())
+        {
+            typedStreamed.Add(t);
+        }
+        typedStreamed.Should().HaveCount(2);
+
+        var viaInterfaceStreamed = new List<ITenantInfo>();
+        await foreach (var t in ((ITenantStore)typedStore).GetAllStreamAsync())
+        {
+            viaInterfaceStreamed.Add(t);
+        }
+        viaInterfaceStreamed.Should().HaveCount(2);
+
+        typedStore.RemoveTenant(t1.Id).Should().BeTrue();
+        typedStore.RemoveTenant(t1.Id).Should().BeFalse();
+        (await typedStore.GetTenantAsync(t1.Id)).IsFailure.Should().BeTrue();
+
+        var actTypedGet = () => typedStore.GetTenantAsync(t2.Id, cts.Token);
+        await actTypedGet.Should().ThrowAsync<OperationCanceledException>();
+        var actTypedStream = async () =>
+        {
+            await foreach (var _ in typedStore.GetAllStreamAsync(cts.Token))
+            {
+            }
+        };
+        await actTypedStream.Should().ThrowAsync<OperationCanceledException>();
+
+        // FakeDbConnection RecordCommands = false + synchronous Dispose() closes connection state
+        var conn = new FakeDbConnection { RecordCommands = false };
+        conn.RecordCommands.Should().BeFalse();
+        conn.Open();
+        conn.State.Should().Be(ConnectionState.Open);
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.Should().NotBeNull();
+        }
+        conn.Commands.Should().BeEmpty();
+
+        conn.Dispose();
+        conn.State.Should().Be(ConnectionState.Closed);
+    }
+
+    [Fact]
+    public async Task FakeDbDataReader_GetFieldType_And_TestMultiPlaneContext_EpochPruning_CoverAllBranches()
+    {
+        // 1. Empty reader -> typeof(object)
+        using var emptyReader = new FakeDbDataReader(["Col"], []);
+        emptyReader.GetFieldType(0).Should().Be<object>();
+
+        // 2. Non-empty reader before Read() (_currentRowIndex == -1): non-null and null cell values
+        using var preReadReader = new FakeDbDataReader(["IntCol", "NullCol"], [[123, null]]);
+        preReadReader.GetFieldType(0).Should().Be<int>();
+        preReadReader.GetFieldType(1).Should().Be<object>();
+
+        // 3. Active row (_currentRowIndex == 0): non-null and null cell values
+        preReadReader.Read().Should().BeTrue();
+        preReadReader.GetFieldType(0).Should().Be<int>();
+        preReadReader.GetFieldType(1).Should().Be<object>();
+
+        // 4. Past last row (_currentRowIndex == _rows.Count) -> falls back to _rows[0]
+        preReadReader.Read().Should().BeFalse();
+        preReadReader.GetFieldType(0).Should().Be<int>();
+
+        // 5. TestMultiPlaneContext out-of-order disposal + cross-task Reset() epoch invalidation
+        var mp = new TestMultiPlaneContext();
+        var s1 = mp.BeginScope(new MultiPlaneContextBuilder().AsControlPlane().Build());
+        var s2 = mp.BeginScope(new MultiPlaneContextBuilder().AsTenantPlane(TenantId.NewId()).Build());
+        mp.Current.Plane.Should().Be(ExecutionPlane.Tenant);
+
+        using var childCaptured = new ManualResetEventSlim(false);
+        using var parentReset = new ManualResetEventSlim(false);
+        var childTask = Task.Run(() =>
+        {
+            mp.Current.Plane.Should().Be(ExecutionPlane.Tenant);
+            childCaptured.Set();
+            parentReset.Wait();
+            // After parent Reset(), child's inherited _scopeHead nodes have stale Epoch and must unwind to fallback
+            mp.Current.Plane.Should().Be(ExecutionPlane.Unspecified);
+            s2.Dispose();
+        });
+
+        childCaptured.Wait();
+        mp.Reset();
+        mp.Current.Plane.Should().Be(ExecutionPlane.Unspecified);
+        parentReset.Set();
+        await childTask;
+
+        var s3 = mp.BeginScope(new MultiPlaneContextBuilder().AsControlPlane().Build());
+        mp.Current.Plane.Should().Be(ExecutionPlane.Control);
+        s3.Dispose();
+        s1.Dispose();
     }
 }
 

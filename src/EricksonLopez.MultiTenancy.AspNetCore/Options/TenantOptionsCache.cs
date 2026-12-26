@@ -1,6 +1,5 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
@@ -24,17 +23,18 @@ public sealed class TenantOptionsCache<[DynamicallyAccessedMembers(DynamicallyAc
     private const int _defaultMaxCapacity = 10000;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly OptionsCache<TOptions> _innerCache;
-    private readonly object _lruLock = new();
+    private readonly Lock _lruLock = new();
     private readonly LinkedList<string> _lruList = new();
-    private readonly ConcurrentDictionary<string, LinkedListNode<string>> _lruIndex = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, LinkedListNode<string>> _lruIndex = new(StringComparer.Ordinal);
     private readonly int _maxCapacity;
     private readonly bool _throwOnMissingTenant;
+    private long _clearVersion;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TenantOptionsCache{TOptions, TTenant}"/> class.
     /// </summary>
     /// <param name="httpContextAccessor">The HTTP context accessor used to resolve the current tenant.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="httpContextAccessor"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="httpContextAccessor"/> is <see langword="null"/>.</exception>
     public TenantOptionsCache(IHttpContextAccessor httpContextAccessor)
         : this(httpContextAccessor, _defaultMaxCapacity, false)
     {
@@ -46,14 +46,13 @@ public sealed class TenantOptionsCache<[DynamicallyAccessedMembers(DynamicallyAc
     /// <param name="httpContextAccessor">The HTTP context accessor used to resolve the current tenant.</param>
     /// <param name="maxCapacity">The maximum number of tenant option instances retained before LRU eviction.</param>
     /// <param name="throwOnMissingTenant">Whether to throw <see cref="TenantNotFoundException"/> when tenant context is missing.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="httpContextAccessor"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="httpContextAccessor"/> is <see langword="null"/>.</exception>
     public TenantOptionsCache(
         IHttpContextAccessor httpContextAccessor,
         int maxCapacity,
         bool throwOnMissingTenant = false)
     {
         _httpContextAccessor = httpContextAccessor ?? throw new ArgumentNullException(nameof(httpContextAccessor));
-        // Stryker disable once conditional, equality : Capacity fallback validation
         _maxCapacity = maxCapacity > 0 ? maxCapacity : _defaultMaxCapacity;
         _throwOnMissingTenant = throwOnMissingTenant;
         _innerCache = new OptionsCache<TOptions>();
@@ -64,8 +63,7 @@ public sealed class TenantOptionsCache<[DynamicallyAccessedMembers(DynamicallyAc
     /// </summary>
     /// <param name="httpContextAccessor">The HTTP context accessor used to resolve the current tenant.</param>
     /// <param name="options">Configuration options for capacity and strict resolution mode.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="httpContextAccessor"/> is <see langword="null"/></exception>
-    // Stryker disable NullCoalescing, Boolean : Options configuration defaults
+    /// <exception cref="ArgumentNullException"><paramref name="httpContextAccessor"/> is <see langword="null"/>.</exception>
     [ActivatorUtilitiesConstructor]
     public TenantOptionsCache(
         IHttpContextAccessor httpContextAccessor,
@@ -76,30 +74,17 @@ public sealed class TenantOptionsCache<[DynamicallyAccessedMembers(DynamicallyAc
             options?.Value?.ThrowOnMissingTenant ?? false)
     {
     }
-    // Stryker restore NullCoalescing, Boolean
-
-
 
     private string GetTenantKey(string? name)
     {
         name ??= Microsoft.Extensions.Options.Options.DefaultName;
 
-        ITenantContext? tenantContext = null;
-        var context = _httpContextAccessor.HttpContext;
-        if (context is not null)
-        {
-            var tenantAccessor = context.RequestServices.GetService<ITenantContextAccessor>();
-            tenantContext = tenantAccessor?.TenantContext;
-        }
-        else
-        {
-            tenantContext = AmbientTenantContextHolder.Current;
-        }
+        var tenantContext = _httpContextAccessor.HttpContext?.RequestServices?.GetService<ITenantContextAccessor>()?.TenantContext
+            ?? AmbientTenantContextHolder.Current;
 
-        if (tenantContext is not null && tenantContext.IsResolved)
+        if (tenantContext is { IsResolved: true })
         {
-            var tenantGuid = tenantContext.RequiredTenant.Id.Value;
-            return string.Create(CultureInfo.InvariantCulture, stackalloc char[128], $"tenant_{tenantGuid:N}_{name}");
+            return FormatTenantCacheKey(tenantContext.RequiredTenant.Id.Value, name);
         }
 
         if (_throwOnMissingTenant)
@@ -110,47 +95,39 @@ public sealed class TenantOptionsCache<[DynamicallyAccessedMembers(DynamicallyAc
         return string.Create(CultureInfo.InvariantCulture, stackalloc char[64], $"global_{name}");
     }
 
-    private void RecordAccess(string key)
+    private static string FormatTenantCacheKey(Guid tenantGuid, string name) =>
+        string.Create(CultureInfo.InvariantCulture, stackalloc char[128], $"tenant_{tenantGuid:N}_{name}");
+
+    private void RecordAccess(string key, long observedClearVersion)
     {
-        if (_lruIndex.TryGetValue(key, out var node))
+        lock (_lruLock)
         {
-            if (node.Previous is not null && Monitor.TryEnter(_lruLock))
+            if (_clearVersion != observedClearVersion)
             {
-                try
+                return;
+            }
+
+            if (_lruIndex.TryGetValue(key, out var existingNode))
+            {
+                if (existingNode.Previous is not null && existingNode.List is not null)
                 {
-                    // Stryker disable once logical : Defensive check for concurrent node detachment
-                    if (node.Previous is not null && node.List is not null)
-                    {
-                        _lruList.Remove(node);
-                        _lruList.AddFirst(node);
-                    }
-                }
-                finally
-                {
-                    // Stryker disable once statement, block : Lock release
-                    Monitor.Exit(_lruLock);
+                    _lruList.Remove(existingNode);
+                    _lruList.AddFirst(existingNode);
                 }
             }
-        }
-        else
-        {
-            lock (_lruLock)
+            else
             {
-                if (!_lruIndex.TryGetValue(key, out _))
+                while (_lruList.Count >= _maxCapacity && _lruList.Last is not null)
                 {
-                    // Stryker disable once linq : Eviction of oldest node from tail of LRU list
-                    while (_lruList.Count >= _maxCapacity && _lruList.Last != null)
-                    {
-                        var oldest = _lruList.Last.Value;
-                        _lruList.RemoveLast();
-                        _lruIndex.TryRemove(oldest, out _);
-                        _innerCache.TryRemove(oldest);
-                    }
-
-                    var newNode = new LinkedListNode<string>(key);
-                    _lruList.AddFirst(newNode);
-                    _lruIndex[key] = newNode;
+                    var oldest = _lruList.Last.Value;
+                    _lruList.RemoveLast();
+                    _lruIndex.Remove(oldest);
+                    _innerCache.TryRemove(oldest);
                 }
+
+                var newNode = new LinkedListNode<string>(key);
+                _lruList.AddFirst(newNode);
+                _lruIndex[key] = newNode;
             }
         }
     }
@@ -158,62 +135,83 @@ public sealed class TenantOptionsCache<[DynamicallyAccessedMembers(DynamicallyAc
     /// <inheritdoc />
     public void Clear()
     {
-        // Stryker disable block, statement : Lock-protected LRU clear
         lock (_lruLock)
         {
+            _clearVersion++;
             _lruList.Clear();
             _lruIndex.Clear();
+            _innerCache.Clear();
         }
-        // Stryker restore block, statement
-        _innerCache.Clear();
     }
 
     /// <inheritdoc />
+    /// <exception cref="ArgumentNullException"><paramref name="createOptions"/> is <see langword="null"/>.</exception>
+    /// <exception cref="TenantNotFoundException">No tenant context is resolved and strict missing-tenant enforcement is enabled.</exception>
     public TOptions GetOrAdd(string? name, Func<TOptions> createOptions)
     {
-        // Stryker disable once statement : Guard clause defensively duplicated by inner OptionsCache
         ArgumentNullException.ThrowIfNull(createOptions);
         var key = GetTenantKey(name);
+        var versionBefore = Volatile.Read(ref _clearVersion);
         var options = _innerCache.GetOrAdd(key, createOptions);
-        RecordAccess(key);
+        RecordAccess(key, versionBefore);
         return options;
     }
 
     /// <inheritdoc />
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
+    /// <exception cref="TenantNotFoundException">No tenant context is resolved and strict missing-tenant enforcement is enabled.</exception>
     public bool TryAdd(string? name, TOptions options)
     {
-        // Stryker disable once statement : Guard clause defensively duplicated by inner OptionsCache
         ArgumentNullException.ThrowIfNull(options);
         var key = GetTenantKey(name);
+        var versionBefore = Volatile.Read(ref _clearVersion);
         var added = _innerCache.TryAdd(key, options);
-        // Stryker disable once boolean, statement, block : LRU access tracking on addition
         if (added)
         {
-            RecordAccess(key);
+            RecordAccess(key, versionBefore);
         }
+
         return added;
     }
 
     /// <inheritdoc />
+    /// <exception cref="TenantNotFoundException">No tenant context is resolved and strict missing-tenant enforcement is enabled.</exception>
     public bool TryRemove(string? name)
     {
         var key = GetTenantKey(name);
-        var removed = _innerCache.TryRemove(key);
-        // Stryker disable boolean, statement, equality, block : LRU eviction cleanup on removal
-        if (removed)
+        return RemoveByKey(key);
+    }
+
+    /// <summary>
+    /// Attempts to remove a cached options instance for an explicit <see cref="TenantId"/> and optional options name,
+    /// enabling administrative or webhook cache invalidation outside an active tenant HTTP context.
+    /// </summary>
+    /// <param name="tenantId">The identifier of the tenant whose cached options should be removed.</param>
+    /// <param name="name">The options name, or <see langword="null"/> for the default unnamed options entry.</param>
+    /// <returns><see langword="true"/> if the cached options entry was found and removed; otherwise, <see langword="false"/>.</returns>
+    public bool TryRemove(TenantId tenantId, string? name = null)
+    {
+        if (tenantId.IsEmpty)
         {
-            lock (_lruLock)
-            {
-                if (_lruIndex.TryRemove(key, out var node))
-                {
-                    if (node.List is not null)
-                    {
-                        _lruList.Remove(node);
-                    }
-                }
-            }
+            return false;
         }
-        // Stryker restore boolean, statement, equality, block
-        return removed;
+
+        name ??= Microsoft.Extensions.Options.Options.DefaultName;
+        var key = FormatTenantCacheKey(tenantId.Value, name);
+        return RemoveByKey(key);
+    }
+
+    private bool RemoveByKey(string key)
+    {
+        lock (_lruLock)
+        {
+            var removed = _innerCache.TryRemove(key);
+            if (_lruIndex.Remove(key, out var node) && node.List is not null)
+            {
+                _lruList.Remove(node);
+            }
+
+            return removed;
+        }
     }
 }

@@ -1,0 +1,14 @@
+#nullable enable
+EricksonLopez.MultiTenancy.Authentication.TenantAuthenticationExtensions
+EricksonLopez.MultiTenancy.Authentication.TenantAuthenticationOptions
+EricksonLopez.MultiTenancy.Authentication.TenantAuthenticationOptions.DefaultSchemeSelector.get -> System.Func<EricksonLopez.MultiTenancy.ITenantInfo!, string?>?
+EricksonLopez.MultiTenancy.Authentication.TenantAuthenticationOptions.DefaultSchemeSelector.set -> void
+EricksonLopez.MultiTenancy.Authentication.TenantAuthenticationOptions.IsolateCookieNamesPerTenant.get -> bool
+EricksonLopez.MultiTenancy.Authentication.TenantAuthenticationOptions.IsolateCookieNamesPerTenant.set -> void
+EricksonLopez.MultiTenancy.Authentication.TenantAuthenticationOptions.TenantAuthenticationOptions() -> void
+EricksonLopez.MultiTenancy.Authentication.TenantCookieAuthenticationEvents<TTenant>
+EricksonLopez.MultiTenancy.Authentication.TenantCookieAuthenticationEvents<TTenant>.TenantCookieAuthenticationEvents(string! tenantClaimType = "tenant_id", bool requireTenantClaim = true) -> void
+override EricksonLopez.MultiTenancy.Authentication.TenantCookieAuthenticationEvents<TTenant>.SigningIn(Microsoft.AspNetCore.Authentication.Cookies.CookieSigningInContext! context) -> System.Threading.Tasks.Task!
+override EricksonLopez.MultiTenancy.Authentication.TenantCookieAuthenticationEvents<TTenant>.ValidatePrincipal(Microsoft.AspNetCore.Authentication.Cookies.CookieValidatePrincipalContext! context) -> System.Threading.Tasks.Task!
+static EricksonLopez.MultiTenancy.Authentication.TenantAuthenticationExtensions.AddPerTenantAuthentication<TTenant>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static EricksonLopez.MultiTenancy.Authentication.TenantAuthenticationExtensions.AddPerTenantAuthentication<TTenant>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<EricksonLopez.MultiTenancy.Authentication.TenantAuthenticationOptions!>! configure) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

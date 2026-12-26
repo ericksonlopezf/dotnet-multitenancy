@@ -1,23 +1,73 @@
-# Level 02: Tenant Resolution Strategies & Precedence
+# Showcase Level 02: Full Configuration, Strategies & AOT Stores
 
-`EricksonLopez.MultiTenancy.AspNetCore` offers multiple resolution strategies with deterministic fail-closed precedence.
+> **Showcase Source:** [`samples/EricksonLopez.MultiTenancy.Showcase/Levels/Level02_FullConfiguration/FullConfigurationDemo.cs`](../../samples/EricksonLopez.MultiTenancy.Showcase/Levels/Level02_FullConfiguration/FullConfigurationDemo.cs)  
+> **Packages Covered:** `EricksonLopez.MultiTenancy`, `EricksonLopez.MultiTenancy.AspNetCore`, `EricksonLopez.MultiTenancy.Authentication`, `EricksonLopez.MultiTenancy.Configuration`
 
-## Resolution Strategies
+---
 
-1. **Claims Strategy (`WithClaimStrategy`):** Resolves tenant identifier from authenticated JWT/cookie claims (e.g. `tenant_id`).
-2. **Host Strategy (`WithHostStrategy`):** Resolves tenant from subdomain (e.g. `tenant1.app.domain.com`).
-3. **Route Strategy (`WithRouteStrategy`):** Resolves tenant from URL path segment (e.g. `/api/{tenant}/orders`).
-4. **Header Strategy (`WithHeaderStrategy`):** Resolves tenant from request header (e.g. `X-Tenant-Id`).
+## 1. Overview
 
-## Precedence & Conflict Detection (ADR-008)
+Level 02 configures every resolution strategy (`Claim`, `InternalGatewayHeader` with ephemeral runtime secret via `RandomNumberGenerator`, `HostName`, `Route`, `BasePath`, `Static`, `Delegate`), all 4 `AddPerTenantOptions` overloads, both `AddPerTenantAuthentication` overloads, `AddConfigurationTenantStore<TenantInfo>`, `AddCachedTenantStore<TenantInfo>`, and Native AOT `AddHttpRemoteTenantStore<TenantInfo>(ShowcaseJsonContext.Default.TenantInfo, ...)`.
 
-When multiple strategies are configured:
+---
+
+## 2. Compiled Showcase Walkthrough (`FullConfigurationDemo.cs`)
 
 ```csharp
-builder.Services.AddMultiTenancy()
-    .WithClaimStrategy("tenant_id")
-    .WithHeaderStrategy("X-Tenant-Id");
+using System;
+using System.Security.Cryptography;
+using EricksonLopez.MultiTenancy;
+using EricksonLopez.MultiTenancy.Authentication;
+using EricksonLopez.MultiTenancy.Configuration;
+using EricksonLopez.MultiTenancy.Showcase.Infrastructure;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+services.AddMultiTenancy();
+services.AddAspNetCoreMultiTenancy(options =>
+{
+    options.FailOnStoreMiss = true;
+    options.WriteProblemDetailsOnConflict = true;
+    options.RejectInactiveTenants = true;
+    options.TenantClaimType = "tenant_id";
+});
+
+// Ephemeral cryptographic gateway secret (never hardcode production secrets)
+var ephemeralGatewaySecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+services.AddInternalHeaderTenantResolution(ephemeralGatewaySecret);
+
+services.AddHostNameTenantStrategy(opts =>
+{
+    opts.BaseDomain = "platform.example.com";
+    opts.ExcludedSubdomains.Add("www");
+});
+services.AddRouteTenantStrategy("tenantId");
+services.AddBasePathStrategy(segmentIndex: 0);
+
+// Per-tenant options + cookie isolation + configuration + cache + AOT HTTP store
+services.AddPerTenantOptions<SampleTenantSettings, TenantInfo>(
+    cache => cache.MaxCapacity = 1000,
+    (settings, tenant) => settings.MaxUsers = 500);
+
+services.AddPerTenantAuthentication<TenantInfo>(authOpts =>
+{
+    authOpts.IsolateCookieNamesPerTenant = true;
+});
+
+services.AddMemoryCache();
+services.AddCachedTenantStore<TenantInfo>();
+services.AddHttpRemoteTenantStore<TenantInfo>(
+    ShowcaseJsonContext.Default.TenantInfo,
+    options =>
+    {
+        options.BaseAddress = new Uri("https://tenant-service.internal");
+        options.RequireHttps = true;
+    });
 ```
 
-- **Claims Precedence:** Authenticated user claims always take precedence over client-supplied headers.
-- **Fail-Closed Conflict Detection:** If an authenticated request provides header `X-Tenant-Id: B` but the user's JWT specifies `tenant_id: A`, the request is **immediately rejected (400/403)** to prevent tenant spoofing attacks!
+---
+
+## 3. Navigation
+
+- **Previous Level:** [Level 01 — Quick Start & Registration](level-01-getting-started.md)
+- **Next Level:** [Level 03 — Real-World Domain Scenarios](level-03-database-per-tenant.md)

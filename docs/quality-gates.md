@@ -1,40 +1,38 @@
 # Quality Gates & DevSecOps Verification — EricksonLopez.MultiTenancy
 
-> **Ecosystem**: EricksonLopez Foundational Tier 0 Libraries  
-> **Enforcement**: Automated GitHub Actions CI / Pull Request Blocking Gates  
-> **Zero-Tolerance Standards**: 100% Mutation Kill Rate, Native AOT Compilation, Zero Warning Policy  
+> **Ecosystem**: `EricksonLopez.MultiTenancy` (`v3.0.0`, 16 Production Packages)  
+> **Enforcement**: Automated GitHub Actions CI / Pull Request & Release Blocking Gates  
+> **Zero-Tolerance Standards**: `>= 95%` (Target `100%`) Mutation Kill Rate, Native AOT Smoke Verification, Zero Compiler Warnings  
 
 ---
 
 ## 1. Quality Gates Overview
 
-The `EricksonLopez.MultiTenancy` ecosystem operates under a non-negotiable **Zero-Tolerance Quality Policy**. A pull request cannot be merged into `main` or `develop` unless all 8 quality gates pass without warnings or waivers:
+The `EricksonLopez.MultiTenancy` ecosystem operates under a non-negotiable **Zero-Tolerance Quality Policy**. Changes cannot merge or ship to NuGet.org unless all 8 automated gates pass:
 
-```
+```text
 [Quality Gate Pipeline]
-├── 1. Code Compilation (TreatWarningsAsErrors=true, WarningLevel=5)
+├── 1. Code Compilation (TreatWarningsAsErrors=true, WarningLevel=5, net10.0 + netstandard2.0 Analyzers)
 ├── 2. Code Formatting (dotnet format --verify-no-changes)
-├── 3. Documentation Governance (Kebab-case naming, link integrity, MIT headers)
-├── 4. Code Coverage (Coverlet OpenCover & Cobertura >= 95%)
+├── 3. Repository Governance (Kebab-case docs, link integrity, MIT headers, 16-package parity)
+├── 4. Code Coverage (Coverlet OpenCover & Cobertura across 18 test projects)
 ├── 5. SonarCloud Static Analysis (Zero Bugs, Zero Vulnerabilities, Zero Hotspots)
-├── 6. Native AOT Smoke Test (PublishAot=true Linux binary execution)
-├── 7. Stryker Mutation Testing Gate (break: 95%, verified 100.00%)
-└── 8. Performance Benchmark Regression Gate (Threshold <= 10%)
+├── 6. Native AOT Smoke Test (PublishAot=true native binary execution)
+├── 7. Stryker.NET Mutation Gate (16/16 packages, break: 95%, high: 100%)
+└── 8. Performance Benchmark Regression Gate (scripts/verify-benchmark-gate.ps1)
 ```
 
 ---
 
-## 2. Gate 1: Code Compilation & Roslyn Analyzer Invariants
+## 2. Gate 1: Code Compilation, Trim & Roslyn Analyzer Invariants
 
-- **Tool**: .NET 10 SDK (`dotnet build`)
+- **Tool**: .NET SDK (`dotnet build --configuration Release`)
 - **Settings**:
-  - `TreatWarningsAsErrors=true`
-  - `WarningLevel=5`
-  - `Nullable=enable`
-  - `ImplicitUsings=disable`
-  - `EnableTrimAnalyzer=true`
-  - `IsAotCompatible=true`
-- **Enforcement**: Build immediately fails on any compiler warning, nullable mismatch, or trim violation.
+  - `TargetFramework`: `net10.0` (`netstandard2.0` for `Analyzers`)
+  - `TreatWarningsAsErrors=true`, `WarningLevel=5`, `Nullable=enable`
+  - `IsAotCompatible=true` & `EnableTrimAnalyzer=true` across all 13 AOT-capable runtime packages (`SqlServer` and `Oracle` explicitly set `IsAotCompatible=false` due to upstream driver reflection)
+  - `NuGetAudit=true`, `NuGetAuditMode=all`, `NuGetAuditLevel=low`
+- **Enforcement**: Build fails immediately on any compiler warning, nullable mismatch, Roslyn analyzer diagnostic (`ELMT001`–`ELMT004`), or trim violation.
 
 ---
 
@@ -42,31 +40,29 @@ The `EricksonLopez.MultiTenancy` ecosystem operates under a non-negotiable **Zer
 
 - **Tool**: `dotnet format`
 - **Execution**: `dotnet format --verify-no-changes`
-- **Enforcement**: Rejects unformatted code, bad indentation, or missing copyright file headers.
+- **Enforcement**: Rejects unformatted C# code or `.editorconfig` style violations.
 
 ---
 
-## 4. Gate 3: Documentation & Governance Compliance
+## 4. Gate 3: Documentation & Repository Governance Compliance
 
-- **Tool**: PowerShell Automated Compliance Verifiers (`scripts/verify-compliance.ps1`, `scripts/verify-links.ps1`, `scripts/verify-doc-naming.ps1`, `scripts/verify-headers.ps1`)
+- **Tools**: `scripts/verify-compliance.ps1`, `scripts/verify-links.ps1`, `scripts/verify-doc-naming.ps1`, `scripts/verify-headers.ps1`
 - **Invariants**:
-  1. All markdown documents in `docs/` must strictly adhere to `kebab-case.md`.
-  2. Zero broken local or cross-document markdown links.
-  3. Canonical MIT copyright header present on every `.cs`, `.ps1`, and workflow file.
-  4. Zero `[Obsolete]` attributes in production code (`src/`).
+  1. All markdown files in `docs/` strictly match lowercase `^[a-z0-9]+(-[a-z0-9]+)*\.md$` (e.g., `docs/adr/readme.md`).
+  2. Zero broken relative or repository links (`exact` case-sensitive path verification).
+  3. Canonical MIT copyright header present across source, script, and workflow files.
+  4. Zero `[Obsolete]` attributes in production code (`src/`) and one primary type per `.cs` file.
+  5. All 16 `src/` packages documented in `README.md` and paired 1:1 with `stryker*-config.json` profiles.
 
 ---
 
 ## 5. Gate 4: Test Coverage & SonarCloud
 
-- **Tool**: Coverlet + SonarScanner + Codecov
-- **Minimum Target**: $\ge 95\%$ Line and Branch Coverage.
+- **Tools**: Coverlet + SonarScanner + Codecov across all **18 test projects**
+- **Target**: `>= 95%` (target `100%`) Line and Branch Coverage.
 - **SonarCloud Invariants**:
   - Quality Gate Status: **PASSED**
-  - Bugs: **0**
-  - Vulnerabilities: **0**
-  - Security Hotspots: **0**
-  - Duplicated Lines Density: $\le 1.5\%$
+  - Bugs: **0**, Vulnerabilities: **0**, Security Hotspots: **0**
 
 ---
 
@@ -74,9 +70,8 @@ The `EricksonLopez.MultiTenancy` ecosystem operates under a non-negotiable **Zer
 
 - **Workflow**: `.github/workflows/aot-smoke-test.yml`
 - **Action**:
-  1. Publishes `EricksonLopez.MultiTenancy.AotSmokeTest` under Linux `ubuntu-latest` with `PublishAot=true` and `-p:TreatWarningsAsErrors=true`.
-  2. Executes the resulting native ELF binary on bare metal Linux runner.
-  3. Asserts zero exit code (`$? == 0`).
+  1. Publishes `tests/EricksonLopez.MultiTenancy.AotSmokeTest` with `PublishAot=true` and `-p:TreatWarningsAsErrors=true`.
+  2. Executes the compiled native executable and asserts exit code `0`.
 
 ---
 
@@ -85,18 +80,15 @@ The `EricksonLopez.MultiTenancy` ecosystem operates under a non-negotiable **Zer
 - **Workflow**: `.github/workflows/mutation-testing.yml`
 - **Scripts**: `scripts/record-stryker-result.js`, `scripts/verify-mutation-gate.js`
 - **Threshold Policy**:
-  - `high`: $\ge 100\%$ (Green)
-  - `low`: $\ge 98\%$ (Yellow)
-  - `warn`: $\ge 95\%$ (Orange)
-  - `break`: $< 95\%$ (Hard Build Failure)
-- **Verified Score**: **100.00%** (464+ mutants killed across 15 packages, 0 survivors).
+  - `high`: `100%`
+  - `low`: `98%`
+  - `break`: `95%` (Hard failure blocking `publish.yml`)
+- **Coverage Scope**: All **16 production packages** (`concurrency: 2`).
 
 ---
 
 ## 8. Gate 7: Benchmark Performance Regression Gate
 
 - **Workflow**: `.github/workflows/benchmark-regression-gate.yml`
-- **Action**:
-  1. Runs BenchmarkDotNet suite in PR branch.
-  2. Compares JSON execution statistics against the `main` baseline stored in `benchmarks/results/`.
-  3. Fails the PR if any benchmark regresses by more than `10%`.
+- **Script**: `scripts/verify-benchmark-gate.ps1` (tested by `scripts/verify-benchmark-gate.test.ps1`)
+- **Action**: Compares BenchmarkDotNet JSON output (`--exporters json`) against `benchmarks/results/baseline.json` for latency and zero-allocation hot-path regressions.

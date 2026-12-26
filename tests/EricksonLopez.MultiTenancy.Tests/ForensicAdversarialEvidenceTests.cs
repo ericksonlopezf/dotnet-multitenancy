@@ -32,9 +32,7 @@ public sealed class ForensicAdversarialEvidenceTests
         return services.BuildServiceProvider();
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
     // Attack A: Modifying TenantId mid-request / Reassignment
-    // ─────────────────────────────────────────────────────────────────────────
     [Fact]
     public void AttackA_TenantContext_CannotBeMutatedOrReassigned_EnforcesAtomicCAS()
     {
@@ -54,9 +52,7 @@ public sealed class ForensicAdversarialEvidenceTests
         accessor.TenantContext.RequiredTenant.Id.Value.Should().Be(TenantAGuid);
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
     // Attack B: Swapping context across async yields (await)
-    // ─────────────────────────────────────────────────────────────────────────
     [Fact]
     public async Task AttackB_AsyncFlow_PreservesStrictTenantIsolationAcrossYields()
     {
@@ -73,7 +69,6 @@ public sealed class ForensicAdversarialEvidenceTests
             for (var i = 0; i < 20; i++)
             {
                 await Task.Yield();
-                await Task.Delay(1);
                 AmbientTenantContextHolder.Current!.RequiredTenant.Id.Value.Should().Be(TenantAGuid);
             }
 
@@ -91,9 +86,7 @@ public sealed class ForensicAdversarialEvidenceTests
         AmbientTenantContextHolder.Current.Should().BeNull();
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
     // Attack C: Cross-Tenant Data Segregation Logic
-    // ─────────────────────────────────────────────────────────────────────────
     [Fact]
     public async Task AttackC_MultiTenant_Segregation_PreventsCrossTenantDataObservation()
     {
@@ -121,9 +114,7 @@ public sealed class ForensicAdversarialEvidenceTests
         resultUnknown.Error.Code.Should().Be("Tenant.NotFound");
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
     // Attack D: Exception between context creation and disposal
-    // ─────────────────────────────────────────────────────────────────────────
     [Fact]
     public async Task AttackD_ExceptionPaths_UnwindCleanlyAndRestoreAmbientState()
     {
@@ -148,9 +139,7 @@ public sealed class ForensicAdversarialEvidenceTests
         AmbientTenantContextHolder.Current.Should().BeNull();
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
     // Attack H: Resolving scoped tenant context without scope
-    // ─────────────────────────────────────────────────────────────────────────
     [Fact]
     public void AttackH_UnscopedResolution_FailsClosed()
     {
@@ -167,9 +156,7 @@ public sealed class ForensicAdversarialEvidenceTests
             .WithMessage("*No tenant has been resolved*");
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
     // Attack M: Multi-tenant cache key prefixing prevents collisions
-    // ─────────────────────────────────────────────────────────────────────────
     [Fact]
     public void AttackM_CacheIsolation_EnforcesTenantKeyNamespacing()
     {
@@ -194,9 +181,7 @@ public sealed class ForensicAdversarialEvidenceTests
         memoryCache.Get(keyB).Should().Be("SecretProfileB");
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
     // Attack P: Background worker requiring explicit TenantId
-    // ─────────────────────────────────────────────────────────────────────────
     [Fact]
     public void AttackP_BackgroundJob_RequiresExplicitTenantScope()
     {
@@ -208,9 +193,7 @@ public sealed class ForensicAdversarialEvidenceTests
         act.Should().Throw<ArgumentNullException>();
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
     // Attack Q: Nested tenant scopes (A -> B -> A)
-    // ─────────────────────────────────────────────────────────────────────────
     [Fact]
     public async Task AttackQ_NestedTenantScopes_SafelyRestoresOuterContextUponInnerDisposal()
     {
@@ -236,9 +219,7 @@ public sealed class ForensicAdversarialEvidenceTests
         AmbientTenantContextHolder.Current.Should().BeNull();
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
     // Attack R: High concurrency burst (1,000 tasks) with zero context contamination
-    // ─────────────────────────────────────────────────────────────────────────
     [Fact]
     public async Task AttackR_HighConcurrencyBurst_1000ParallelTasks_ZeroStaticContextContamination()
     {

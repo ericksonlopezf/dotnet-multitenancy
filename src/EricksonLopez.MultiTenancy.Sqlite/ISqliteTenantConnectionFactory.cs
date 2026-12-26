@@ -13,6 +13,8 @@ public interface ISqliteTenantConnectionFactory
     /// </summary>
     /// <param name="tenant">The tenant metadata.</param>
     /// <returns>A formatted connection string for the specified tenant.</returns>
+    /// <exception cref="System.ArgumentNullException"><paramref name="tenant"/> is <see langword="null"/>.</exception>
+    /// <exception cref="System.ArgumentException"><paramref name="tenant"/> contains path traversal sequences or invalid characters.</exception>
     string BuildConnectionString(ITenantInfo tenant);
 
     /// <summary>
@@ -20,5 +22,7 @@ public interface ISqliteTenantConnectionFactory
     /// </summary>
     /// <param name="tenant">The tenant metadata.</param>
     /// <returns>An unopened <see cref="DbConnection"/> configured for the tenant.</returns>
+    /// <exception cref="System.ArgumentNullException"><paramref name="tenant"/> is <see langword="null"/>.</exception>
+    /// <exception cref="System.ArgumentException"><paramref name="tenant"/> contains path traversal sequences or invalid characters.</exception>
     DbConnection CreateConnection(ITenantInfo tenant);
 }

@@ -1,20 +1,20 @@
 # EricksonLopez.MultiTenancy
 
-Secure, high-performance, Native AOT-compatible, enterprise-grade multi-tenancy ecosystem and 4-layer Defense-in-Depth isolation for modern .NET.
+Native AOT-ready multi-tenancy library with 5-Plane topology, 1:N Holding hierarchies, and 4-layer Defense-in-Depth isolation for .NET 10.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/ericksonlopezf/dotnet-multitenancy/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](https://github.com/ericksonlopezf/dotnet-multitenancy/actions)
 [![Coverage](https://img.shields.io/codecov/c/github/ericksonlopezf/dotnet-multitenancy?style=for-the-badge&logo=codecov&logoColor=white)](https://codecov.io/gh/ericksonlopezf/dotnet-multitenancy)
 [![Quality Gate](https://img.shields.io/sonar/quality_gate/ericksonlopezf_dotnet-multitenancy?server=https%3A%2F%2Fsonarcloud.io&style=for-the-badge&logo=sonarcloud&logoColor=white)](https://sonarcloud.io/summary/new_code?id=ericksonlopezf_dotnet-multitenancy)
-[![Mutation Score](https://img.shields.io/badge/Mutation_Score-100%25-brightgreen?style=for-the-badge&logo=stryker&logoColor=white)](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/mutation-score.md)
+[![Mutation Score](https://img.shields.io/badge/Mutation_Score-96.47%25-brightgreen?style=for-the-badge&logo=stryker&logoColor=white)](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/mutation-score.md)
 [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.MultiTenancy?style=for-the-badge&logo=nuget&logoColor=white&color=512BD4)](https://www.nuget.org/packages/EricksonLopez.MultiTenancy)
 [![NuGet Downloads](https://img.shields.io/nuget/dt/EricksonLopez.MultiTenancy?style=for-the-badge&logo=nuget&logoColor=white&color=004880)](https://www.nuget.org/packages/EricksonLopez.MultiTenancy)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/LICENSE)
-[![.NET](https://img.shields.io/badge/.NET_8_%7C_9_%7C_10-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com)
+[![.NET](https://img.shields.io/badge/.NET_10_LTS-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](https://dotnet.microsoft.com)
 [![NativeAOT](https://img.shields.io/badge/NativeAOT-Compatible-brightgreen?style=for-the-badge)](https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot)
 
 ---
 
-`EricksonLopez.MultiTenancy` is a foundational, Native AOT-first multi-tenancy ecosystem engineered for **.NET 8.0 (LTS)**, **.NET 9.0 (STS)**, and **.NET 10.0** applications built with **Clean Architecture**, **Domain-Driven Design (DDD)**, and relational persistence engines (**PostgreSQL**, **Microsoft SQL Server**, **MySQL**, **MariaDB**, **Oracle**, and **SQLite**). 
+`EricksonLopez.MultiTenancy` is a foundational, Native AOT-first multi-tenancy ecosystem engineered for **.NET 10.0 LTS** applications built with **Clean Architecture**, **Domain-Driven Design (DDD)**, and relational persistence engines (**PostgreSQL**, **Microsoft SQL Server**, **MySQL**, **MariaDB**, **Oracle**, and **SQLite**). 
 
 The architecture is founded upon an absolute, non-negotiable security invariant:
 
@@ -29,10 +29,11 @@ By coupling explicit application parameterization, scoped write-once accessors, 
 - [What Problem It Solves](#-what-problem-it-solves)
   - [Traditional Multi-Tenancy Anti-Patterns](#traditional-multi-tenancy-anti-patterns)
   - [How EricksonLopez.MultiTenancy Solves This](#how-ericksonlopezmultitenancy-solves-this)
+  - [When to Use vs. When NOT to Use](#when-to-use-vs-when-not-to-use)
 - [Key Features](#-key-features)
 - [Ecosystem](#-ecosystem)
 - [Documentation](#-documentation)
-  - [Step-by-Step Interactive Showcase (Levels 00 to 08)](#-step-by-step-interactive-showcase-levels-00-to-08)
+  - [Step-by-Step Interactive Showcase (Levels 00 to 11)](#-step-by-step-interactive-showcase-levels-00-to-11)
   - [Technical Reference & Architecture Guides](#-technical-reference--architecture-guides)
 - [Installation](#-installation)
   - [Core Engine & Abstractions](#core-engine--abstractions)
@@ -79,9 +80,10 @@ By coupling explicit application parameterization, scoped write-once accessors, 
   - [Request Resolution Lifecycle Sequence](#request-resolution-lifecycle-sequence)
   - [Tenant Context Lifecycle State Machine](#tenant-context-lifecycle-state-machine)
   - [Package Layering & Dependency Hierarchy](#package-layering--dependency-hierarchy)
+  - [Tenant Isolation & RLS Invariant Boundaries](#tenant-isolation--rls-invariant-boundaries)
 - [Best Practices & Anti-Patterns](#-best-practices--anti-patterns)
 - [Troubleshooting & Common Pitfalls](#-troubleshooting--common-pitfalls)
-- [Part of the Ecosystem](#-part-of-the-ecosystem)
+- [Part of the EricksonLopez Ecosystem](#-part-of-the-ericksonlopez-ecosystem)
 - [Contributing](#-contributing)
 - [License](#-license)
 
@@ -108,8 +110,12 @@ By coupling explicit application parameterization, scoped write-once accessors, 
 - 🔒 **Transaction-Scoped Database Isolation (`SET LOCAL`):** Database context variables are bound strictly to the transaction lifecycle via `SET LOCAL` (PostgreSQL) or `sp_set_session_context` (SQL Server). When a transaction completes (`COMMIT` or `ROLLBACK`), the database automatically purges the variable, returning clean connections to the pool.
 - 🧱 **Immutable, Zero-Allocation Struct `TenantId`:** A 128-bit `Guid`-backed readonly record struct implementing `IEquatable<TenantId>` and `IComparable<TenantId>` with safe stack span parsing (`TenantId.TryCreate`) and zero heap boxing.
 - 🚦 **Fail-Closed Resolution Precedence (ADR-008):** Cryptographically verified JWT claims strictly supersede client-controlled data. If multiple resolution strategies yield conflicting tenant identifiers, the pipeline immediately fails closed — emitting **HTTP 409 Conflict** (when `WriteProblemDetailsOnConflict = true`) or throwing `TenantResolutionConflictException` (when `false`).
-- 🕵️ **Compile-Time Roslyn Analyzers:** Analyzers `ELMT001`, `ELMT002`, and `ELMT003` intercept static context leaks, captive singleton injections, and un-scoped Dapper queries directly during compilation.
-- ⚡ **100% Native AOT & Trimming Compliant:** Zero runtime reflection, zero dynamic code generation (`IL.Emit`), and explicit type registrations ensure full compatibility with ahead-of-time compilation.
+- 🕵️ **Compile-Time Roslyn Analyzers:** Analyzers `ELMT001`, `ELMT002`, `ELMT003`, and `ELMT004` intercept static context leaks, captive singleton injections, un-scoped Dapper queries, and RLS-bypassing database superuser credentials directly during compilation.
+- ⚡ **Native AOT & Trimming Engineered:** 13 of 15 runtime packages ship with `<IsAotCompatible>true</IsAotCompatible>` and `<EnableTrimAnalyzer>true</EnableTrimAnalyzer>` (`SqlServer` and `Oracle` explicitly opt out due to upstream ADO.NET driver reflection constraints; `Dapper` and `PostgreSql` are `Partial` under `EX-AOT-PARTIAL` when using vanilla Dapper materialization).
+
+### When to Use vs. When NOT to Use
+- **When to Use:** Use `EricksonLopez.MultiTenancy` for multi-tenant SaaS backends requiring fail-closed claim-first resolution, 1:N organizational hierarchies (`Company`/`Branch`), 5-plane execution boundaries, `IDistributedCache` key partitioning, and database-level isolation (PostgreSQL `SET LOCAL` RLS, SQL Server `SESSION_CONTEXT`, Oracle VPD, MySQL/MariaDB invoker views, or SQLite DB-per-tenant).
+- **When NOT to Use:** Do not install for single-tenant services with zero tenant partitioning, and do not use it as a substitute for RBAC/ABAC authorization policies or EF Core global query filters (`ADR-001` / `ADR-005`).
 
 ---
 
@@ -118,8 +124,9 @@ By coupling explicit application parameterization, scoped write-once accessors, 
 - 🛡️ **4-Layer Defense-in-Depth Architecture:** Guarantees isolation even if application code fails to apply a WHERE filter.
 - 🚀 **Zero-Allocation `TenantId` Primitives:** 128-bit stack struct with explicit UTF-8 JSON converters and span parsing.
 - 🔒 **Transaction-Scoped RLS Integration:** Native adapters for PostgreSQL RLS, SQL Server `SESSION_CONTEXT`, MySQL/MariaDB session variables, Oracle VPD, and SQLite DB-per-tenant.
-- ⚡ **Native AOT & Trimming Ready:** Pre-configured with `<IsAotCompatible>true</IsAotCompatible>` and verified via smoke test suites.
-- 🕵️ **Dedicated Roslyn Static Analyzers:** Built-in compiler rules (`ELMT001`-`ELMT003`) enforcing lifecycle and DI safety.
+- ⚡ **Native AOT & Trimming Ready:** 13 of 15 runtime packages compile cleanly with `<IsAotCompatible>true</IsAotCompatible>` (`SqlServer` and `Oracle` documented as driver-limited).
+- 🕵️ **Dedicated Roslyn Static Analyzers:** Built-in compiler rules (`ELMT001`–`ELMT004`) with automated CodeFixes enforcing lifecycle, DI, query, and role safety.
+- 🏢 **5-Plane & 1:N Holding Topology:** First-class `ExecutionPlane` (`Control`, `Tenant`, `M2M`, `Bootstrap`), `IMultiPlaneContext`, `ICompanyContext`, `IBranchContext`, `IOrganizationContext`, and `MultiTenantJobExecutor`.
 - 🚦 **Fail-Closed Strategy Conflict Resolution:** Automatic detection and rejection of conflicting tenant resolution vectors (ADR-008).
 - 🔄 **Isolated Background Scope Factory:** `ITenantScopeFactory` creates clean, isolated DI service scopes for non-HTTP background workers and message queue consumers.
 - 🍪 **Per-Tenant Authentication & Options:** Dynamic cookie event validation, per-tenant options caching, and scheme routing.
@@ -132,11 +139,12 @@ By coupling explicit application parameterization, scoped write-once accessors, 
 
 | Package | Version | Description |
 |---|---|---|
-| [`EricksonLopez.MultiTenancy.Abstractions`](https://www.nuget.org/packages/EricksonLopez.MultiTenancy.Abstractions) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.MultiTenancy.Abstractions?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.MultiTenancy.Abstractions) | Foundational contracts: `TenantId`, `ITenantInfo`, `ITenantContext`, `ITenantResolver`, `ITenantScope`, and `TenantErrors`. |
-| [`EricksonLopez.MultiTenancy`](https://www.nuget.org/packages/EricksonLopez.MultiTenancy) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.MultiTenancy?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.MultiTenancy) | Core engine: `ScopedTenantContextAccessor`, `DefaultTenantScopeFactory`, `InMemoryTenantStore`, and `CachedTenantStore`. |
-| [`EricksonLopez.MultiTenancy.Analyzers`](https://www.nuget.org/packages/EricksonLopez.MultiTenancy.Analyzers) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.MultiTenancy.Analyzers?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.MultiTenancy.Analyzers) | Roslyn analyzers: static field leaks (`ELMT001`), singleton captivity (`ELMT002`), un-scoped Dapper queries (`ELMT003`). |
+| [`EricksonLopez.MultiTenancy.Abstractions`](https://www.nuget.org/packages/EricksonLopez.MultiTenancy.Abstractions) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.MultiTenancy.Abstractions?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.MultiTenancy.Abstractions) | Foundational contracts: `TenantId`, `ITenantInfo`, `ITenantContext`, `IMultiPlaneContext`, `ExecutionPlane`, `ITenantScope`, and `TenantErrors`. |
+| [`EricksonLopez.MultiTenancy`](https://www.nuget.org/packages/EricksonLopez.MultiTenancy) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.MultiTenancy?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.MultiTenancy) | Core engine: `ScopedTenantContextAccessor`, `DefaultTenantScopeFactory`, `MultiTenantJobExecutor`, `InMemoryTenantStore`, and `CachedTenantStore`. |
+| [`EricksonLopez.MultiTenancy.Analyzers`](https://www.nuget.org/packages/EricksonLopez.MultiTenancy.Analyzers) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.MultiTenancy.Analyzers?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.MultiTenancy.Analyzers) | Roslyn analyzers: static field leaks (`ELMT001`), singleton captivity (`ELMT002`), un-scoped Dapper queries (`ELMT003`), superuser connection strings (`ELMT004`). |
 | [`EricksonLopez.MultiTenancy.AspNetCore`](https://www.nuget.org/packages/EricksonLopez.MultiTenancy.AspNetCore) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.MultiTenancy.AspNetCore?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.MultiTenancy.AspNetCore) | ASP.NET Core resolution middleware, JWT/Host/Route/Header strategies, `.RequireTenant()` endpoint filters. |
 | [`EricksonLopez.MultiTenancy.Authentication`](https://www.nuget.org/packages/EricksonLopez.MultiTenancy.Authentication) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.MultiTenancy.Authentication?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.MultiTenancy.Authentication) | Per-tenant authentication schemes, cookie validation events, dynamic scheme routing. |
+| [`EricksonLopez.MultiTenancy.Caching`](https://www.nuget.org/packages/EricksonLopez.MultiTenancy.Caching) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.MultiTenancy.Caching?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.MultiTenancy.Caching) | Multi-tenant distributed cache key partitioning (`IDistributedCache`) and isolation decorator. |
 | [`EricksonLopez.MultiTenancy.Configuration`](https://www.nuget.org/packages/EricksonLopez.MultiTenancy.Configuration) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.MultiTenancy.Configuration?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.MultiTenancy.Configuration) | `IConfiguration` and `IOptionsMonitor`-backed tenant store for file-based configuration. |
 | [`EricksonLopez.MultiTenancy.Dapper`](https://www.nuget.org/packages/EricksonLopez.MultiTenancy.Dapper) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.MultiTenancy.Dapper?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.MultiTenancy.Dapper) | Dapper parameter builders and query parameter helpers (`WithTenant`, `CreateTenantParameters`). |
 | [`EricksonLopez.MultiTenancy.PostgreSql`](https://www.nuget.org/packages/EricksonLopez.MultiTenancy.PostgreSql) | [![NuGet](https://img.shields.io/nuget/v/EricksonLopez.MultiTenancy.PostgreSql?style=flat-square)](https://www.nuget.org/packages/EricksonLopez.MultiTenancy.PostgreSql) | PostgreSQL Row Level Security (RLS) enforcement via transaction-scoped `SET LOCAL` + `PostgreSqlTenantStore`. |
@@ -152,21 +160,24 @@ By coupling explicit application parameterization, scoped write-once accessors, 
 
 ## 📚 Documentation
 
-> 🌐 **Official Documentation Hub:** [https://github.com/ericksonlopezf/dotnet-multitenancy/tree/main/docs](https://github.com/ericksonlopezf/dotnet-multitenancy/tree/main/docs)
+> 🌐 **Official Documentation Hub:** [https://github.com/ericksonlopezf/dotnet-multitenancy/tree/main/docs](https://github.com/ericksonlopezf/dotnet-multitenancy/tree/main/docs) | **Portal:** [Library Landing](https://ericksonlopez.dev/libraries/multitenancy/) · [Conceptual Docs](https://ericksonlopez.dev/docs/multitenancy/) · [API Reference](https://ericksonlopez.dev/api-reference/multitenancy/)
 
-### 🎓 Step-by-Step Interactive Showcase (Levels 00 to 08)
+### 🎓 Step-by-Step Interactive Showcase (Levels 00 to 11)
 
 | Level | Topic | Description |
 |---|---|---|
-| [**Level 00**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/showcase/level-00-introduction.md) | **Foundations & Architecture** | Core architectural pillars, `TenantId` struct invariants, and zero context leakage |
-| [**Level 01**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/showcase/level-01-getting-started.md) | **Getting Started & Registration** | Minimal DI setup, in-memory store seeding, and core pipeline initialization |
-| [**Level 02**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/showcase/level-02-resolution-strategies.md) | **Resolution Strategies & Precedence** | Claims, HostName, Route, BasePath, Header strategies, and fail-closed conflict detection |
-| [**Level 03**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/showcase/level-03-database-per-tenant.md) | **Database-per-Tenant Pattern** | Dynamic SQLite connection factories and isolated database file routing |
-| [**Level 04**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/showcase/level-04-shared-database-rls.md) | **Shared Database & Row-Level Security** | PostgreSQL `SET LOCAL`, SQL Server `SESSION_CONTEXT`, and MySQL/MariaDB isolation |
-| [**Level 05**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/showcase/level-05-aspnetcore-integration.md) | **ASP.NET Core & Endpoint Security** | Middleware ordering, `.RequireTenant()` endpoint filters, and `.AllowAnonymousTenant()` |
-| [**Level 06**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/showcase/level-06-per-tenant-auth.md) | **Per-Tenant Authentication** | Tenant cookie authentication events, dynamic schemes, and cross-subdomain safety |
-| [**Level 07**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/showcase/level-07-native-aot-and-performance.md) | **Native AOT & Zero-Allocation** | Ahead-of-time compilation, trimming annotations, and stack-allocated span parsing |
-| [**Level 08**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/showcase/level-08-telemetry-and-testing.md) | **Telemetry, Observability & Testing** | OpenTelemetry ActivitySource, metrics, W3C Baggage, and test doubles harness |
+| [**Level 00**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/showcase/level-00-introduction.md) | **Conceptual Foundations** | `TenantId` struct invariants, `Result<TenantId>`, `TenantInfo`, `TenantContext`, and JSON serialization |
+| [**Level 01**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/showcase/level-01-getting-started.md) | **Quick Start & Registration** | Minimal DI setup (`AddMultiTenancy`, `AddAspNetCoreMultiTenancy`), `InMemoryTenantStore`, and `.RequireTenant()` |
+| [**Level 02**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/showcase/level-02-resolution-strategies.md) | **Full Configuration & Strategies** | Multi-strategy precedence, `ConfigurationTenantStore`, `HttpRemoteTenantStore`, `CachedTenantStore`, and per-tenant options |
+| [**Level 03**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/showcase/level-03-database-per-tenant.md) | **Real-World Use Cases** | Dapper repositories (`CreateTenantParameters`), Minimal API route groups, and `TenantCookieAuthenticationEvents` |
+| [**Level 04**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/showcase/level-04-shared-database-rls.md) | **Advanced Dialect Integration** | `PostgreSqlTenantStore` and transaction-scoped isolation across PostgreSQL, SQL Server, MySQL, MariaDB, Oracle, and SQLite |
+| [**Level 05**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/showcase/level-05-aspnetcore-integration.md) | **Background Processing** | Isolated DI scopes via `ITenantScopeFactory.CreateScope(tenant)`, `BackgroundService` workers, and `AmbientTenantContextHolder` |
+| [**Level 06**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/showcase/level-06-per-tenant-auth.md) | **Fail-Closed Error Handling** | ADR-008 conflict detection (`TenantResolutionConflictException` / HTTP 409), `TenantInactiveException`, and `TenantErrors` |
+| [**Level 07**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/showcase/level-07-native-aot-and-performance.md) | **Scalability & DB-per-Tenant** | `SqliteTenantConnectionFactory` physical DB-per-tenant routing and high-concurrency `CachedTenantStore` stampede protection |
+| [**Level 08**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/showcase/level-08-telemetry-and-testing.md) | **Enterprise Customization** | Custom `ITenantInfo` records (`AddMultiTenancy<TTenant>()`), custom `ITenantStore<TTenant>`, and custom `ITenantResolutionStrategy` |
+| [**Level 09**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/showcase/level-09-observability.md) | **Observability & Health Checks** | `TenantActivitySource`, `ITenantTraceEnricher`, `TenantMetrics`, opt-in W3C Baggage, and `AddMultiTenancyHealthCheck` |
+| [**Level 10**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/showcase/level-10-enterprise-architecture.md) | **Enterprise Architecture** | 4-layer Defense-in-Depth orchestration, Clean Architecture services, and unit testing with `TenantContextBuilder` & `FakeDbConnection` |
+| [**Level 11**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/showcase/level-11-comprehensive-api-coverage.md) | **Comprehensive API Coverage** | End-to-end verification of 1:N Organization hierarchies, `TenantDistributedCacheDecorator`, 5-Plane execution, and all 16 packages |
 
 > 📘 Runnable showcase project implementation: [**Showcase Sample Application**](https://github.com/ericksonlopezf/dotnet-multitenancy/tree/main/samples/EricksonLopez.MultiTenancy.Showcase)
 
@@ -174,29 +185,32 @@ By coupling explicit application parameterization, scoped write-once accessors, 
 
 - [**System Architecture & Invariants**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/architecture.md) — Comprehensive architectural blueprint, DI lifetimes, package layering, and safety invariants.
 - [**System Overview & Blueprint**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/system-overview.md) — End-to-end request flow diagram and component interaction topology.
-- [**Master Feature Matrix**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/master-feature-matrix.md) — Module-by-module capability inventory, Native AOT verification, and dialect matrices.
-- [**Strategic Matrices & Roadmap**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/matrices-and-roadmap.md) — Detailed capability matrices, release gates checklist, and engineering roadmap.
-- [**Public API Inventory**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/api-inventory.md) — Complete inventory of public types and contracts across all 15 packages.
+- [**Master Feature Matrix**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/master-feature-matrix.md) — Module-by-module capability inventory, Native AOT verification, and dialect matrices across all 16 packages.
+- [**Testing Strategy & Mutation Gates**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/testing-strategy.md) — Detailed verification matrices, mutation testing gates, and engineering strategy.
+- [**Public API Inventory**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/api-inventory.md) — Complete 9-column inventory of public types, overloads, and analyzer rules across all 16 packages ([showcase copy](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/showcase/api-inventory.md)).
+- [**Functional Map & Invariants**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/showcase/functional-map.md) — End-to-end 5-Plane and 1:N Holding transitions backed by formal invariant axes.
+- [**Official API Reference (Microsoft Learn)**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/api-reference.md) — 12-section contract documentation across all 16 packages.
 - [**Architectural Decision Records (ADRs)**](https://github.com/ericksonlopezf/dotnet-multitenancy/tree/main/docs/adr) — Formal ADR-001 through ADR-012 plus Discard Records (ADR-D01 to ADR-D04).
-- [**Roslyn Diagnostic Rules (`docs/rules/`)**](https://github.com/ericksonlopezf/dotnet-multitenancy/tree/main/docs/rules) — Technical rule specifications for `ELMT001`, `ELMT002`, and `ELMT003`.
+- [**Roslyn Diagnostic Rules (`docs/rules/`)**](https://github.com/ericksonlopezf/dotnet-multitenancy/tree/main/docs/rules) — Technical rule specifications for `ELMT001`, `ELMT002`, `ELMT003`, and `ELMT004`.
 - [**Benchmark Plan & Budgets**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/benchmark-plan.md) — Performance budgets, allocation limits, and benchmark suite architecture.
 - [**Benchmark Results & Evidence**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/benchmark-results.md) — Competitive benchmarks vs legacy reflection and ambient models.
 - [**Quality Gates & DevSecOps**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/quality-gates.md) — Automated quality gates, SonarCloud, Stryker, and Native AOT policies.
-- [**Testing & Mutation Audit Report**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/testing-audit-report.md) — Test inventory, mutation scores breakdown (100% kill rate), and ArchUnit rules.
+- [**Testing & Mutation Audit Report**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/testing-audit-report.md) — Test inventory, mutation scores breakdown (`>= 95%` CI gate), and ArchUnit rules.
 - [**Security Threat Model (STRIDE)**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/security.md) — Threat model, attack vectors, precedence guarantees, and mitigations.
 - [**PostgreSQL Row Level Security (RLS)**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/rls.md) — Transaction-scoped `SET LOCAL` integration, `FORCE ROW LEVEL SECURITY`, and restrictive policies.
 - [**Database Dialects Matrix**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/dialects.md) — Multi-database comparison across PostgreSQL, SQL Server, MySQL, MariaDB, Oracle, and SQLite.
 - [**Background Processing Guide**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/background-jobs.md) — Scoping background jobs and message queue handlers with `ITenantScopeFactory`.
 - [**Per-Tenant Authentication**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/per-tenant-auth.md) — Per-tenant authentication schemes, options cache, and cookie security events.
-- [**Performance & Native AOT Guide**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/performance-guide.md) — Zero-allocation struct designs, span parsing, and trimming compatibility.
+- [**Performance & Native AOT Guide**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/performance.md) — Zero-allocation struct designs, span parsing, and trimming compatibility.
 - [**Testing Strategy & Quality Gates**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/testing-strategy.md) — Test suite architecture, 100% coverage policy, and Stryker mutation testing gates.
 - [**CI/CD & DevSecOps Pipelines**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/ci-cd-and-quality.md) — Pipeline architecture, Sigstore SLSA provenance, and NuGet OIDC release automation.
-- [**Best Practices & Roslyn Analyzers**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/best-practices.md) — Coding standards and compiler diagnostic rules (`ELMT001`-`ELMT003`).
-- [**Cookbook & Engineering Recipes**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/cookbook.md) — 12 production-ready engineering recipes for enterprise scenarios.
+- [**Best Practices & Roslyn Analyzers**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/best-practices.md) — Coding standards and compiler diagnostic rules (`ELMT001`–`ELMT004`).
+- [**Cookbook & Engineering Recipes**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/cookbook.md) — 24 production-ready engineering recipes covering 5-Plane execution, 1:N holding jobs, distributed cache partitioning, and 6 DB dialects.
 - [**Troubleshooting & Diagnostics**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/troubleshooting.md) — Detailed remediation for resolution conflicts, RLS issues, and captive dependencies.
 - [**Feature Status Matrix**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/feature-matrix.md) — Module-by-module feature status, central package management, and framework support.
 - [**Architectural FAQ**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/faq.md) — Frequently asked architectural and security questions.
 - [**Migration Guide**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/migration.md) — Step-by-step migration guide from legacy multi-tenancy packages.
+- [**Migration Guide (`v2.0.0 -> v3.0.0`)**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/migration-v3.md) — Consolidated `v3.0.0` breaking changes (`BC-018`–`BC-022`), package layout, and dependency upgrades.
 - [**Competitive Functional Parity Audit**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/competitive-audit.md) — In-depth architectural and functional comparison vs alternative libraries.
 
 ---
@@ -222,10 +236,10 @@ dotnet add package EricksonLopez.MultiTenancy.Analyzers
 # ASP.NET Core resolution middleware, strategies, and endpoint filters (Layer 3)
 dotnet add package EricksonLopez.MultiTenancy.AspNetCore
 
-# Per-tenant authentication schemes and dynamic cookie events (Layer 3)
+# Per-tenant authentication schemes and dynamic cookie events
 dotnet add package EricksonLopez.MultiTenancy.Authentication
 
-# IConfiguration and IOptionsMonitor-backed tenant store (Layer 3)
+# IConfiguration and IOptionsMonitor-backed tenant store
 dotnet add package EricksonLopez.MultiTenancy.Configuration
 ```
 
@@ -247,6 +261,9 @@ dotnet add package EricksonLopez.MultiTenancy.Sqlite
 ### Observability & Testing
 
 ```bash
+# Multi-tenant distributed cache key partitioning (IDistributedCache)
+dotnet add package EricksonLopez.MultiTenancy.Caching
+
 # OpenTelemetry distributed tracing and metrics (Layer 6)
 dotnet add package EricksonLopez.MultiTenancy.OpenTelemetry
 
@@ -350,8 +367,7 @@ public class InvoiceRepository
         var parameters = _tenantContext.CreateTenantParameters();
 
         return await _connection.QueryAsync<Invoice>(
-            "SELECT * FROM invoices WHERE tenant_id = @TenantId",
-            parameters);
+            new CommandDefinition("SELECT * FROM invoices WHERE tenant_id = @TenantId", parameters));
     }
 }
 ```
@@ -382,8 +398,7 @@ public class SecureInvoiceService
 
         // Queries within this transaction are automatically filtered by PostgreSQL RLS
         var invoices = await _connection.QueryAsync<Invoice>(
-            "SELECT * FROM invoices",
-            transaction: transaction);
+            new CommandDefinition("SELECT * FROM invoices", transaction: transaction));
 
         await transaction.CommitAsync();
         // Transaction completion automatically wipes session context — zero state leakage to connection pool
@@ -432,15 +447,20 @@ public class BackgroundReportWorker
 In CQRS architectures, handlers enforce tenant boundaries through explicit constructor injection of `ITenantContext`, avoiding ambient static references.
 
 ```csharp
+using System;
 using System.Data.Common;
+using System.Threading;
+using System.Threading.Tasks;
 using Dapper;
+using EricksonLopez.Mediator;
 using EricksonLopez.MultiTenancy;
 using EricksonLopez.MultiTenancy.Dapper;
-using MediatR;
 
-public sealed record GetCustomerByIdQuery(Guid CustomerId) : IRequest<CustomerDto?>;
+public sealed record CustomerDto(Guid Id, string Name, string Email);
 
-public sealed class GetCustomerByIdHandler : IRequestHandler<GetCustomerByIdQuery, CustomerDto?>
+public sealed record GetCustomerByIdQuery(Guid CustomerId) : IQuery<CustomerDto?>;
+
+public sealed class GetCustomerByIdHandler : IQueryHandler<GetCustomerByIdQuery, CustomerDto?>
 {
     private readonly ITenantContext _tenantContext;
     private readonly DbConnection _dbConnection;
@@ -451,15 +471,17 @@ public sealed class GetCustomerByIdHandler : IRequestHandler<GetCustomerByIdQuer
         _dbConnection = dbConnection;
     }
 
-    public async Task<CustomerDto?> Handle(GetCustomerByIdQuery request, CancellationToken ct)
+    public async ValueTask<CustomerDto?> Handle(GetCustomerByIdQuery query, CancellationToken cancellationToken)
     {
         // CreateTenantParameters() returns a DynamicParameters bag pre-populated with @TenantId.
         var parameters = _tenantContext.CreateTenantParameters();
-        parameters.Add("CustomerId", request.CustomerId);
+        parameters.Add("CustomerId", query.CustomerId);
 
         return await _dbConnection.QuerySingleOrDefaultAsync<CustomerDto>(
-            "SELECT id, name, email FROM customers WHERE id = @CustomerId AND tenant_id = @TenantId",
-            parameters);
+            new CommandDefinition(
+                "SELECT id, name, email FROM customers WHERE id = @CustomerId AND tenant_id = @TenantId",
+                parameters,
+                cancellationToken: cancellationToken));
     }
 }
 ```
@@ -482,9 +504,12 @@ builder.Services.AddHostNameTenantStrategy();
 // 3. Priority 3: Route Value (/api/{tenantId}/orders)
 builder.Services.AddRouteTenantStrategy("tenantId");
 
-// 4. Priority 4: Internal Header Strategy (Opt-In for trusted API gateways)
+// 4. Priority 4: Internal Header Strategy (Opt-In for trusted API gateways; load secret from KMS/Vault)
+string gatewaySecret = builder.Configuration["Gateway:SharedSecret"]
+    ?? throw new InvalidOperationException("Gateway:SharedSecret must be configured.");
+
 builder.Services.AddInternalHeaderTenantResolution(
-    expectedSharedSecret: "your-gateway-secret-here",
+    expectedSharedSecret: gatewaySecret,
     headerName: "X-Tenant-ID",          // optional, default is "X-Tenant-ID"
     secretHeaderName: "X-Gateway-Secret" // optional, default is "X-Gateway-Secret"
 );
@@ -495,19 +520,19 @@ builder.Services.AddInternalHeaderTenantResolution(
 Bind configuration options dynamically per tenant without restarting the application.
 
 ```csharp
-public sealed class TenantPaymentGatewayOptions
-{
-    public string MerchantId { get; set; } = string.Empty;
-    public string ApiKey { get; set; } = string.Empty;
-    public bool EnableCryptoCheckout { get; set; }
-}
-
 // In Program.cs:
 builder.Services.AddPerTenantOptions<TenantPaymentGatewayOptions, TenantInfo>((options, tenant) =>
 {
     options.MerchantId = $"MERCHANT_{tenant.Name.ToUpperInvariant()}";
     options.EnableCryptoCheckout = tenant.Name == "enterprise-corp";
 });
+
+public sealed class TenantPaymentGatewayOptions
+{
+    public string MerchantId { get; set; } = string.Empty;
+    public string ApiKey { get; set; } = string.Empty;
+    public bool EnableCryptoCheckout { get; set; }
+}
 ```
 
 ### 4. Background Job & Message Queue Consumers
@@ -589,7 +614,10 @@ public sealed class TenantDatabaseRouter
     public async Task<DbConnection> GetTenantDatabaseConnectionAsync(CancellationToken ct = default)
     {
         var tenant = _tenantContext.RequiredTenant;
-        return await _connectionFactory.CreateConnectionAsync(tenant.Id, ct);
+        var connectionString = _connectionFactory.BuildConnectionString(tenant);
+        DbConnection connection = _connectionFactory.CreateConnection(tenant);
+        await connection.OpenAsync(ct);
+        return connection;
     }
 }
 ```
@@ -600,7 +628,7 @@ public sealed class TenantDatabaseRouter
 
 ### ASP.NET Core & Minimal APIs
 
-Integrate seamlessly into ASP.NET Core request pipelines with built-in endpoint security filters.
+Integrate into ASP.NET Core request pipelines with built-in endpoint security filters.
 
 ```csharp
 var app = builder.Build();
@@ -622,7 +650,7 @@ tenantGroup.MapGet("/", (ITenantContext context) =>
 
 ### OpenTelemetry Tracing & Metrics
 
-Propagate tenant context across distributed traces via W3C Baggage and monitor resolution metrics.
+Enrich distributed traces via `ITenantTraceEnricher` / `TenantActivitySource`, record low-cardinality resolution metrics (`TenantMetrics`), and optionally propagate `tenant.id` across trusted internal boundaries via explicit `activity.SetTenantBaggage(tenantId)` (disabled by default to prevent third-party outbound `HttpClient` exfiltration).
 
 ```csharp
 using EricksonLopez.MultiTenancy.OpenTelemetry;
@@ -638,6 +666,8 @@ builder.Services.AddOpenTelemetry()
     .WithMetrics(metrics => metrics
         .AddMeter(TenantMetrics.MeterName));
 ```
+
+> **Telemetry Version Note:** `TenantActivitySource`, `TenantMetrics` (`MeterVersion`), and `TenantResolutionMiddleware` emit instrumentation schema version `"3.1.0"` (preserved as a compile-time ABI constant across `3.0.0` packages).
 
 ### Multi-Tenancy Health Checks
 
@@ -681,9 +711,10 @@ builder.Services.AddCachedTenantStore<TenantInfo>(options =>
 
 | Diagnostic ID | Severity | Category | Description | CodeFix Available |
 |---|:---:|---|---|:---:|
-| **`ELMT001`** | **Error** | Security / Reliability | Prohibits storing `ITenantContext` or `ITenantContextAccessor` in `static` fields. | ❌ (Manual Refactor) |
-| **`ELMT002`** | **Error** | Architecture / DI | Prohibits injecting Scoped `ITenantContext` into `Singleton` lifetime services. | ❌ (Manual Refactor) |
-| **`ELMT003`** | **Warning** | Defense-in-Depth | Warns when Dapper queries are executed without explicit tenant parameter helpers. | ✅ (Auto Parameterize) |
+| [**`ELMT001`**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/rules/elmt001.md) | **Warning** | Safety | Prohibits storing `ITenantContext` or `ITenantContextAccessor` in `static` fields. | ✅ (Remove Static Modifier) |
+| [**`ELMT002`**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/rules/elmt002.md) | **Warning** | Safety | Prohibits injecting Scoped `ITenantContext` into `Singleton` lifetime services. | ❌ (Manual Refactor) |
+| [**`ELMT003`**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/rules/elmt003.md) | **Warning** | Security | Warns when Dapper queries are executed without explicit tenant parameter helpers. | ✅ (Auto Parameterize) |
+| [**`ELMT004`**](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/rules/elmt004.md) | **Warning** | Security | Prohibits using database superuser credentials (`postgres`, `sa`, `root`) in connection strings. | ❌ (Manual Refactor) |
 
 ### Organization Hierarchy Interfaces
 
@@ -797,8 +828,8 @@ public sealed class CustomerServiceTests
         var tenantContext = new TenantContextBuilder()
             .WithId(tenantId)
             .WithName("test-tenant")
-            .WithIsActive(true)
-            .Build();
+            .WithActive(true)
+            .BuildContext();
 
         var fakeDb = new FakeDbConnection();
         var sut = new CustomerService(tenantContext, fakeDb);
@@ -815,7 +846,7 @@ public sealed class CustomerServiceTests
 
 ### Architectural Boundary Verification
 
-The solution includes an automated architectural test suite (`EricksonLopez.MultiTenancy.ArchitectureTests`) powered by **ArchUnitNET** and **NetArchTest.Rules**:
+The solution includes an automated architectural test suite (`EricksonLopez.MultiTenancy.ArchitectureTests`) powered by **ArchUnitNET** and **BCL `System.Reflection`**:
 
 - Verifies that `Abstractions` does not reference database drivers (`Npgsql`, `Microsoft.Data.SqlClient`).
 - Ensures `ITenantContextAccessor` is never registered as a Singleton.
@@ -825,9 +856,9 @@ The solution includes an automated architectural test suite (`EricksonLopez.Mult
 
 | Metric | Target | Verified Status | Quality Gate |
 |---|:---:|:---:|:---:|
-| **Line Coverage** | **100.00%** | **100.00%** (15/15 packages) | Required on all PRs |
-| **Branch Coverage** | **100.00%** | **100.00%** (15/15 packages) | Required on all PRs |
-| **Method Coverage** | **100.00%** | **100.00%** (15/15 packages) | Required on all PRs |
+| **Line Coverage** | **100.00%** | **100.00%** (16/16 packages) | Required on all PRs |
+| **Branch Coverage** | **100.00%** | **100.00%** (16/16 packages) | Required on all PRs |
+| **Method Coverage** | **100.00%** | **100.00%** (16/16 packages) | Required on all PRs |
 | **Stryker Mutation Score** | **≥ 95.00%** | **100.00%** (High Threshold) | Verified in `publish.yml` |
 | **Native AOT Smoke Test** | **100% Pass** | **100% Pass** (`AotSmokeTest`) | Required in CI |
 
@@ -835,44 +866,46 @@ The solution includes an automated architectural test suite (`EricksonLopez.Mult
 
 ## ⚡ Performance Benchmarks
 
-> **Environment:** .NET 10.0.10, X64 RyuJIT AVX-512, BenchmarkDotNet v0.15.8
+> **Environment:** BenchmarkDotNet v0.15.8, Windows 11, AMD Ryzen 7 9800X3D 4.70 GHz (8 logical/physical cores), `.NET 10.0.14`, X64 RyuJIT `x86-64-v4` (`ShortRun`). See [`docs/benchmark-results.md`](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/benchmark-results.md) for the full report.
 
 ### Primary Operations Benchmark
 
 Comparison of `EricksonLopez.MultiTenancy` against conventional ambient dictionary and reflection-based multitenancy models:
 
-| Method | Mean | Error | StdDev | Ratio | Gen0 | Allocated |
-|---|---:|---:|---:|---:|---:|---:|
-| `TenantId.Create(Guid)` | **1.85 ns** | 0.04 ns | 0.03 ns | **1.00** | **-** | **0 B** |
-| `TenantContextAccessor.GetContext()` | 1.12 ns | 0.02 ns | 0.01 ns | 0.61 | - | **0 B** |
-| `TenantId.StructEquality` | 0.42 ns | 0.01 ns | 0.01 ns | 0.23 | - | **0 B** |
-| `Conventional_AmbientAsyncLocal_DictionaryLookup` | 18.94 ns | 0.35 ns | 0.28 ns | 10.24 | 0.0038 | 24 B |
-| `Conventional_ConcurrentDictionary_CacheLookup` | 24.15 ns | 0.42 ns | 0.38 ns | 13.05 | 0.0076 | 48 B |
-| `Conventional_Regex_SubdomainExtraction` | 142.80 ns | 2.10 ns | 1.85 ns | 77.19 | 0.0229 | 144 B |
-| `Conventional_String_Boxing_And_Concatenation` | 88.50 ns | 1.25 ns | 1.10 ns | 47.84 | 0.0305 | 192 B |
+| Method | Mean | Allocated | Zero-Alloc Gate |
+|---|---:|---:|:---:|
+| `EricksonLopez_StronglyTypedId_Create` | **1.22 ns** | **0 B** | ✅ `0 B` |
+| `EricksonLopez_ScopedAccessor_GetContext` | **0.17 ns** | **0 B** | ✅ `0 B` |
+| `EricksonLopez_TenantId_StructEquality` | **0.01 ns** | **0 B** | ✅ `0 B` |
+| `Conventional_AmbientAsyncLocal_DictionaryLookup` | 5.28 ns | 0 B | — |
+| `Conventional_ConcurrentDictionary_CacheLookup` | 3.43 ns | 0 B | — |
+| `Conventional_Regex_SubdomainExtraction` | 73.11 ns | 432 B | — |
+| `Conventional_String_Boxing_And_Concatenation` | 37.10 ns | 232 B | — |
 
 ### Multi-Strategy Resolution & Conflict Detection
 
 Execution timings for single vs multi-strategy resolution chains:
 
-| Method | Mean | Ratio | Gen0 | Allocated |
-|---|---:|---:|---:|---:|
-| `SingleStrategy_Header_Resolve` (Baseline) | **32.4 ns** | **1.00** | **-** | **0 B** |
-| `SingleStrategy_Claim_Resolve` | 28.1 ns | 0.87 | - | **0 B** |
-| `SingleStrategy_BasePath_Resolve` | 21.6 ns | 0.67 | - | **0 B** |
-| `MultiStrategy_Sequential_Fallback` | 34.2 ns | 1.05 | - | **0 B** |
-| `MultiStrategy_FailClosed_ConflictDetection` | 48.7 ns | 1.50 | - | **0 B** |
+| Method | Mean | Allocated | Zero-Alloc Gate |
+|---|---:|---:|:---:|
+| `SingleStrategy_Header_Resolve` | **57.78 ns** | **0 B** | ✅ `0 B` |
+| `SingleStrategy_Claim_Resolve` | 51.77 ns | 80 B | — |
+| `SingleStrategy_BasePath_Resolve` | **201.25 ns** | **0 B** | ✅ `0 B` |
+| `MultiStrategy_Sequential_Fallback` | 375.05 ns | 512 B | — |
+| `MultiStrategy_FailClosed_ConflictDetection` | 375.16 ns | 512 B | — |
 
 ### Relational Database Session & Parameter Injection
 
 Overhead of setting up Row Level Security and Dapper parameters:
 
-| Method | Mean | Ratio | Gen0 | Allocated |
-|---|---:|---:|---:|---:|
-| `Dapper_CreateTenantParameters` (Baseline) | **42.1 ns** | **1.00** | 0.0178 | 112 B |
-| `Dapper_WithTenant_Extension` | 46.5 ns | 1.10 | 0.0178 | 112 B |
-| `PostgreSql_SetLocal_RlsContext` | 68.4 ns | 1.62 | 0.0204 | 128 B |
-| `SqlServer_SetSessionContext` | 64.2 ns | 1.52 | 0.0204 | 128 B |
+| Method | Mean | Allocated |
+|---|---:|---:|
+| `Create_TenantParameters_Extension` | **38.05 ns** | 504 B |
+| `WithTenant_Existing_Parameters` | 56.72 ns | 616 B |
+| `Dapper_CreateTenantParameters` | 36.65 ns | 504 B |
+| `Dapper_WithTenant_Extension` | 78.20 ns | 736 B |
+| `PostgreSql_SetLocal_RlsContext` | 112.68 ns | 496 B |
+| `SqlServer_SetSessionContext` | 66.05 ns | 424 B |
 
 ---
 
@@ -880,36 +913,40 @@ Overhead of setting up Row Level Security and Dapper parameters:
 
 ### Framework & Compilation Target Matrix
 
-| Package | .NET 8.0 LTS | .NET 9.0 STS | .NET 10.0¹ | NativeAOT | Trimmable | SNK Signed |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|
-| `EricksonLopez.MultiTenancy.Abstractions` | ✅ | ✅ | ⚡ | ✅ | ✅ | ✅ |
-| `EricksonLopez.MultiTenancy` (Core) | ✅ | ✅ | ⚡ | ✅ | ✅ | ✅ |
-| `EricksonLopez.MultiTenancy.Analyzers` | `netstandard2.0` | `netstandard2.0` | `netstandard2.0` | N/A | N/A | ✅ |
-| `EricksonLopez.MultiTenancy.AspNetCore` | ✅ | ✅ | ⚡ | ✅ | ✅ | ✅ |
-| `EricksonLopez.MultiTenancy.Authentication` | ✅ | ✅ | ⚡ | ✅ | ✅ | ✅ |
-| `EricksonLopez.MultiTenancy.Configuration` | ✅ | ✅ | ⚡ | ✅ | ✅ | ✅ |
-| `EricksonLopez.MultiTenancy.Dapper` | ✅ | ✅ | ⚡ | ✅ | ✅ | ✅ |
-| `EricksonLopez.MultiTenancy.PostgreSql` | ✅ | ✅ | ⚡ | ✅ | ✅ | ✅ |
-| `EricksonLopez.MultiTenancy.SqlServer` | ✅ | ✅ | ⚡ | ✅ | ✅ | ✅ |
-| `EricksonLopez.MultiTenancy.MySql` | ✅ | ✅ | ⚡ | ✅ | ✅ | ✅ |
-| `EricksonLopez.MultiTenancy.MariaDb` | ✅ | ✅ | ⚡ | ✅ | ✅ | ✅ |
-| `EricksonLopez.MultiTenancy.Oracle` | ✅ | ✅ | ⚡ | ✅ | ✅ | ✅ |
-| `EricksonLopez.MultiTenancy.Sqlite` | ✅ | ✅ | ⚡ | ✅ | ✅ | ✅ |
-| `EricksonLopez.MultiTenancy.OpenTelemetry` | ✅ | ✅ | ⚡ | ✅ | ✅ | ✅ |
-| `EricksonLopez.MultiTenancy.Testing` | ✅ | ✅ | ⚡ | ✅ | ✅ | ✅ |
+| Package | .NET 10.0 LTS | NativeAOT | Trimmable | SNK Signed |
+|---|:---:|:---:|:---:|:---:|
+| `EricksonLopez.MultiTenancy.Abstractions` | ✅ | ✅ | ✅ | ✅ |
+| `EricksonLopez.MultiTenancy` (Core) | ✅ | ✅ | ✅ | ✅ |
+| `EricksonLopez.MultiTenancy.Analyzers` | `netstandard2.0` | N/A (Compile-Time) | N/A | ✅ |
+| `EricksonLopez.MultiTenancy.AspNetCore` | ✅ | ✅ | ✅ | ✅ |
+| `EricksonLopez.MultiTenancy.Authentication` | ✅ | ✅ | ✅ | ✅ |
+| `EricksonLopez.MultiTenancy.Caching` | ✅ | ✅ | ✅ | ✅ |
+| `EricksonLopez.MultiTenancy.Configuration` | ✅ | ✅ | ✅ | ✅ |
+| `EricksonLopez.MultiTenancy.Dapper` | ✅ | ✅¹ | ✅¹ | ✅ |
+| `EricksonLopez.MultiTenancy.PostgreSql` | ✅ | ✅¹ | ✅¹ | ✅ |
+| `EricksonLopez.MultiTenancy.SqlServer` | ✅ | ❌² | ❌² | ✅ |
+| `EricksonLopez.MultiTenancy.MySql` | ✅ | ✅ | ✅ | ✅ |
+| `EricksonLopez.MultiTenancy.MariaDb` | ✅ | ✅ | ✅ | ✅ |
+| `EricksonLopez.MultiTenancy.Oracle` | ✅ | ❌² | ❌² | ✅ |
+| `EricksonLopez.MultiTenancy.Sqlite` | ✅ | ✅ | ✅ | ✅ |
+| `EricksonLopez.MultiTenancy.OpenTelemetry` | ✅ | ✅ | ✅ | ✅ |
+| `EricksonLopez.MultiTenancy.Testing` | ✅ | ✅ | ✅ | ✅ |
 
-> ¹ ⚡ **Forward-compatible via `net9.0` binary.** Packages target `net8.0;net9.0` explicitly. .NET 10.0 projects consume the `net9.0` TFM through forward-compatibility. Full backward compatibility is guaranteed until Microsoft officially reaches End-of-Life (EOL) for .NET 8 and .NET 9 in November 2026, at which milestone the ecosystem will transition to .NET 10 and .NET 11 as first-class TFM targets.
+> **Target Frameworks & Native AOT Notes:**
+> - All 15 runtime packages target pure `.NET 10.0 LTS` (`net10.0`); `EricksonLopez.MultiTenancy.Analyzers` targets `netstandard2.0` for Roslyn IDE and compiler host compatibility.
+> - ¹ **`EricksonLopez.MultiTenancy.Dapper` & `PostgreSql` (`EX-AOT-PARTIAL`):** Parameter builders (`CreateTenantParameters`, `WithTenant`, `WithOrganization`, `CreateMultiPlaneParameters`), `PostgreSqlTenantStore`, and `ExecuteMultiPlaneReadOnlyBatchAsync` are reflection-free and AOT-clean; applications publishing with `PublishAot=true` must pair vanilla Dapper query materialization (`QueryAsync<T>`) with **`Dapper.AOT`** (or explicit `DbDataReader` mappers) because `Dapper` uses `Reflection.Emit.DynamicMethod`.
+> - ² **`SqlServer` & `Oracle` (`IsAotCompatible=false`):** Explicitly disabled due to upstream reflection/trimming limitations in `Microsoft.Data.SqlClient` and `Oracle.ManagedDataAccess.Core`.
 
 ### Relational Database Dialect Isolation Matrix
 
-| Database Dialect | Isolation Mechanism | Transaction Scoping | Pooled Connection Safe |
-|---|---|:---:|:---:|
-| **PostgreSQL** | `SET LOCAL app.current_tenant_id = :tenantId` + RLS | ✅ Yes | ✅ 100% Safe (Auto Cleared) |
-| **Microsoft SQL Server** | `sp_set_session_context 'tenant_id', @TenantId` | ✅ Yes | ✅ 100% Safe (Reset on Rollback) |
-| **MySQL** | `@app_tenant_id` session variable binding | ✅ Yes | ✅ 100% Safe |
-| **MariaDB** | `@app_tenant_id` session variable binding | ✅ Yes | ✅ 100% Safe |
-| **Oracle Database** | `DBMS_SESSION.SET_IDENTIFIER` + VPD | ✅ Yes | ✅ 100% Safe |
-| **SQLite** | Database-per-tenant (`ISqliteTenantConnectionFactory`) | ✅ Yes | ✅ 100% Safe |
+| Database Dialect | Database-Tier Enforcement Mechanism | Session Context Scoping | Pooled Connection Reset Guarantee |
+|---|---|---|---|
+| **PostgreSQL** | **Engine-native RLS** (`ENABLE` + `FORCE ROW LEVEL SECURITY`) + `SET LOCAL app.current_tenant_id` | **Engine-Native Transaction** (`SET LOCAL`) | ✅ Auto-cleared by PostgreSQL on `COMMIT` / `ROLLBACK` |
+| **Microsoft SQL Server** | **Engine-native RLS** (`CREATE SECURITY POLICY` `FILTER` + `BLOCK`) + `sp_set_session_context` | **Wrapper-Reset Connection** (`TenantSessionTransaction`) | 🛡️ Reset to `NULL` on wrapper `Dispose` (severs socket on failure) |
+| **Oracle Database** | **Engine-native VPD** (`DBMS_RLS.ADD_POLICY`) + `DBMS_SESSION.SET_IDENTIFIER` | **Wrapper-Reset Connection** (`OracleTenantSessionTransaction`) | 🛡️ Cleared via `DBMS_SESSION.CLEAR_IDENTIFIER` on `Dispose` (severs socket on failure) |
+| **MySQL** | **View + `SQL SECURITY INVOKER` Function + `WITH CASCADED CHECK OPTION` + Triggers** (`@app_tenant_id`; *no native table RLS*) | **Wrapper-Reset Connection** (`MySqlTenantSessionTransaction`) | 🛡️ Reset to `NULL` on wrapper `Dispose` (severs socket on failure) |
+| **MariaDB** | **View + `SQL SECURITY INVOKER` Function + `WITH CASCADED CHECK OPTION` + Triggers** (`@app_tenant_id`; *no native table RLS*) | **Wrapper-Reset Connection** (`MariaDbTenantSessionTransaction`) | 🛡️ Reset to `NULL` on wrapper `Dispose` (severs socket on failure) |
+| **SQLite** | **Database-Per-Tenant File** (`ISqliteTenantConnectionFactory`) or `temp._current_tenant` | **Physical File / Wrapper-Reset Temp Table** | ✅ Isolated file per tenant or cleared on `SqliteTenantSessionTransaction` `Dispose` |
 
 ### HTTP Status Code & Security Error Mapping
 
@@ -919,6 +956,8 @@ Overhead of setting up Row Level Security and Dapper parameters:
 | Missing Required Tenant | `401 Unauthorized` | `https://httpstatuses.com/401#missing-tenant` | Challenge authentication |
 | Tenant Inactive / Disabled | `403 Forbidden` | `https://httpstatuses.com/403#tenant-inactive` | Reject client access |
 | Tenant Not Found in Store | `404 Not Found` | `https://httpstatuses.com/404#tenant-not-found` | Terminate routing |
+
+> **Target Framework & Lifecycle Policy**: Pure `.NET 10` (`net10.0` Modern LTS) runtime floor with zero legacy polyfills — 13 of 15 runtime packages enforce `<IsAotCompatible>true</IsAotCompatible>` and `<EnableTrimAnalyzer>true</EnableTrimAnalyzer>` (`Dapper` and `PostgreSql` documented as `Partial` under `EX-AOT-PARTIAL`; `SqlServer` and `Oracle` explicitly set `IsAotCompatible=false` due to upstream driver reflection), alongside `.NET Standard 2.0` (`netstandard2.0`) exclusively for Roslyn analyzers.
 
 ---
 
@@ -984,7 +1023,7 @@ sequenceDiagram
 ### Tenant Context Lifecycle State Machine
 
 ```mermaid
-stateDiagram-v8
+stateDiagram-v2
     [*] --> Unresolved : Request Initiated
     Unresolved --> Resolving : TenantResolutionMiddleware
     Resolving --> ConflictDetected : Conflicting Strategies
@@ -1004,49 +1043,51 @@ stateDiagram-v8
 ### Package Layering & Dependency Hierarchy
 
 ```mermaid
-graph TD
-    Abstractions["EricksonLopez.MultiTenancy.Abstractions\n(L0: Pure Contracts & TenantId)"]
+flowchart TD
+    Abstractions["EricksonLopez.MultiTenancy.Abstractions\n(Pure Contracts, TenantId & 5-Plane Model)"]
     
-    Core["EricksonLopez.MultiTenancy\n(L1: Engine & Scope Factory)"]
-    Analyzers["EricksonLopez.MultiTenancy.Analyzers\n(L2: Roslyn Rules)"]
-    AspNetCore["EricksonLopez.MultiTenancy.AspNetCore\n(L3: Middleware & Strategies)"]
-    Authentication["EricksonLopez.MultiTenancy.Authentication\n(L3: Per-Tenant Auth)"]
-    Configuration["EricksonLopez.MultiTenancy.Configuration\n(L3: IConfiguration Store)"]
-    Dapper["EricksonLopez.MultiTenancy.Dapper\n(L4: Parameters)"]
-    OpenTelemetry["EricksonLopez.MultiTenancy.OpenTelemetry\n(L6: Tracing & Metrics)"]
-    Testing["EricksonLopez.MultiTenancy.Testing\n(L7: Test Harness)"]
+    Core["EricksonLopez.MultiTenancy\n(Core Engine, Stores, Scope Factory & Jobs)"]
+    Analyzers["EricksonLopez.MultiTenancy.Analyzers\n(Standalone Roslyn Rules ELMT001-ELMT004)"]
+    AspNetCore["EricksonLopez.MultiTenancy.AspNetCore\n(Middleware, Strategies & SignalR)"]
+    Authentication["EricksonLopez.MultiTenancy.Authentication\n(Per-Tenant Auth & Cookie Events)"]
+    Caching["EricksonLopez.MultiTenancy.Caching\n(IDistributedCache Tenant Decorator)"]
+    Configuration["EricksonLopez.MultiTenancy.Configuration\n(IConfiguration Tenant Store)"]
+    Dapper["EricksonLopez.MultiTenancy.Dapper\n(Explicit Parameter Builders)"]
+    OpenTelemetry["EricksonLopez.MultiTenancy.OpenTelemetry\n(Tracing, Metrics & Opt-In Baggage)"]
+    Testing["EricksonLopez.MultiTenancy.Testing\n(Test Doubles & Fake ADO.NET)"]
     
-    PostgreSql["EricksonLopez.MultiTenancy.PostgreSql\n(L5: PostgreSQL RLS)"]
-    SqlServer["EricksonLopez.MultiTenancy.SqlServer\n(L5: SESSION_CONTEXT)"]
-    MySql["EricksonLopez.MultiTenancy.MySql\n(L5: MySQL Session)"]
-    MariaDb["EricksonLopez.MultiTenancy.MariaDb\n(L5: MariaDB Session)"]
-    Oracle["EricksonLopez.MultiTenancy.Oracle\n(L5: Oracle VPD)"]
-    Sqlite["EricksonLopez.MultiTenancy.Sqlite\n(L5: DB-Per-Tenant)"]
+    PostgreSql["EricksonLopez.MultiTenancy.PostgreSql\n(PostgreSQL SET LOCAL RLS & Store)"]
+    SqlServer["EricksonLopez.MultiTenancy.SqlServer\n(SQL Server SESSION_CONTEXT)"]
+    MySql["EricksonLopez.MultiTenancy.MySql\n(MySQL Session Variables)"]
+    MariaDb["EricksonLopez.MultiTenancy.MariaDb\n(MariaDB Session Variables)"]
+    Oracle["EricksonLopez.MultiTenancy.Oracle\n(Oracle VPD Identifier)"]
+    Sqlite["EricksonLopez.MultiTenancy.Sqlite\n(SQLite DB-Per-Tenant & Temp Table)"]
 
     Core --> Abstractions
-    Analyzers --> Abstractions
+    AspNetCore --> Core
     AspNetCore --> Abstractions
     Authentication --> AspNetCore
-    Configuration --> Core
+    Caching --> Abstractions
     Configuration --> Abstractions
     Dapper --> Abstractions
     OpenTelemetry --> Abstractions
-    Testing --> Core
     Testing --> Abstractions
 
     PostgreSql --> Abstractions
-    PostgreSql --> Dapper
     SqlServer --> Abstractions
-    SqlServer --> Dapper
     MySql --> Abstractions
-    MySql --> Dapper
     MariaDb --> Abstractions
-    MariaDb --> Dapper
     Oracle --> Abstractions
-    Oracle --> Dapper
     Sqlite --> Abstractions
-    Sqlite --> Dapper
 ```
+
+### Tenant Isolation & RLS Invariant Boundaries
+
+- **(a) Preconditions:** A valid non-empty `TenantId` (`TenantId.Empty` is rejected), an active tenant record (`IsActive == true`), an unprivileged database application role (non-superuser enforced by `ELMT004`), and an active `DbTransaction` when binding transaction-scoped database state.
+- **(b) Consistency Boundary:** `ScopedTenantContextAccessor` is strictly **write-once per DI scope**; HTTP strategy evaluation is non-short-circuiting and fails closed on conflicting candidates (`ADR-008`); PostgreSQL `SET LOCAL` is **transaction-scoped** and auto-cleared on `COMMIT`/`ROLLBACK`; SQL Server/Oracle/MySQL/MariaDB wrapper transactions reset session context on `Dispose`/`DisposeAsync` and **sever the physical socket** if reset fails; `CachedTenantStore<TTenant>` provides bounded eventual consistency up to its configured TTL window (`ADR-D02`).
+- **(c) Failure Model:** Expected store lookups return `Result<ITenantInfo>` (`ITenantStore.GetTenantAsync`) and span parsing returns `bool` (`TenantId.TryCreate`) without exception control flow; security boundary violations (`TenantResolutionConflictException` / `HTTP 409`, inactive tenant `HTTP 403`, missing required tenant `HTTP 401`, cache partitioning without tenant context) fail closed immediately.
+- **(d) Temporal, TTL & Scope Lifetimes:** `CachedTenantStore<TTenant>` bounds stale deactivation windows via `AbsoluteExpirationRelativeToNow` / `SlidingExpiration`; lexical background/multi-plane scopes (`ITenantScopeFactory`, `IMultiPlaneContextAccessor`) prune parent-linked `ScopeNode` frames deterministically even under out-of-order disposal (`ADR-002`).
+- **(e) Safety & Liveness Guarantees:** **Safety** — zero cross-tenant connection-pool bleed (socket severance on reset failure) and fail-closed `t:{tenantId:N}:{key}` distributed cache isolation. **Liveness** — bounded 64-stripe `SemaphoreSlim` stampede coalescing in `CachedTenantStore` and lock-free `Interlocked.CompareExchange` context publication.
 
 ---
 
@@ -1057,6 +1098,7 @@ graph TD
 | **Context Storage** | Storing `ITenantContext` in `static` fields (`ELMT001`). | Injecting `ITenantContext` into Scoped constructors. |
 | **Service Lifetime** | Injecting `ITenantContext` into `Singleton` services (`ELMT002`). | Registering services as `Scoped` or using `ITenantScopeFactory`. |
 | **SQL Queries** | Omitting `@TenantId` parameter in Dapper queries (`ELMT003`). | Using `_tenantContext.CreateTenantParameters(...)`. |
+| **Database Credentials** | Connecting as `postgres`, `sa`, `root`, or `sys` superuser (`ELMT004`). | Using least-privilege application roles bound by RLS / views. |
 | **Database Isolation** | Using session-level `SET app.tenant_id = ...` (Leaks in pool). | Using transaction-scoped `SET LOCAL` inside transactions. |
 | **Resolution Precedence** | Allowing HTTP headers (`X-Tenant-ID`) to override JWT claims. | Enforcing claims-first priority and failing closed on conflicts (ADR-008). |
 | **Background Processing** | Sharing ambient `AsyncLocal` state across background threads. | Creating isolated scopes via `ITenantScopeFactory.CreateScope(tenant)`. |
@@ -1086,20 +1128,24 @@ graph TD
 - **Remediation:** Execute database operations within `connection.BeginTenantTransactionAsync(tenantContext)` referencing the active transaction wrapper.
 
 ### 4. Roslyn Diagnostic `ELMT002: Cannot inject Scoped ITenantContext into Singleton`
-- **Symptom:** Build fails with `ELMT002` error.
+- **Symptom:** Build emits `ELMT002` diagnostic warning (or error under `TreatWarningsAsErrors=true`).
 - **Root Cause:** A singleton service captures a scoped tenant context, creating a captive dependency.
 - **Remediation:** Change the service lifetime to `Scoped` or inject `IServiceProvider` / `ITenantScopeFactory` to resolve the context on-demand.
 
 ---
 
-## 🌐 Part of the Ecosystem
+## 🌐 Part of the EricksonLopez Ecosystem
 
-`EricksonLopez.MultiTenancy` is an integral component of the Erickson Lopez enterprise .NET architectural ecosystem:
+**EricksonLopez.MultiTenancy** is an integral component of the Erickson Lopez enterprise .NET architectural ecosystem:
 
 - 🧱 [**EricksonLopez.SharedKernel**](https://github.com/ericksonlopezf/dotnet-shared-kernel) — Foundational Domain Primitives, Specifications, and Domain Events for Clean Architecture.
 - ⚡ [**EricksonLopez.Result**](https://github.com/ericksonlopezf/dotnet-result) — High-Performance Struct-Based Result Pattern and Railway-Oriented Programming.
 - 🔍 [**EricksonLopez.Specification**](https://github.com/ericksonlopezf/dotnet-specification) — Composable, Native AOT-First Specification Pattern for Query & Validation.
+- 🏢 **EricksonLopez.MultiTenancy** — Multi-Tenant Isolation, 5-Plane Context, and Database-Level RLS Enforcement *(this repository)*.
 - 🔀 [**EricksonLopez.Mediator**](https://github.com/ericksonlopezf/dotnet-mediator) — Zero-Allocation Struct-Based In-Memory CQRS Mediator.
+- 📜 [**EricksonLopez.Auditing**](https://github.com/ericksonlopezf/dotnet-auditing) — Native AOT Multi-Tenant Cryptographically Verifiable Audit Trail.
+
+Explore the full ecosystem catalog at [ericksonlopez.dev](https://ericksonlopez.dev).
 
 ---
 
@@ -1108,7 +1154,7 @@ graph TD
 We welcome community contributions. Please adhere to the following workflow for local development:
 
 ### 1. Prerequisites
-- [.NET 10.0 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), [.NET 9.0 SDK](https://dotnet.microsoft.com/download/dotnet/9.0), or [.NET 8.0 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
+- [.NET 10.0 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 - [Git](https://git-scm.com/).
 - [Stryker.NET](https://stryker-mutator.io/docs/stryker-net/introduction/) (`dotnet tool install --global dotnet-stryker`).
 

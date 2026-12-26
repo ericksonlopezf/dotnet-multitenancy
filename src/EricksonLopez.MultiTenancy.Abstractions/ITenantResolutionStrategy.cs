@@ -24,6 +24,6 @@ public interface ITenantResolutionStrategy
     /// Resolves the raw tenant identifier from the ambient context.
     /// </summary>
     /// <param name="cancellationToken">A token that can be used to cancel the asynchronous operation.</param>
-    /// <returns>A value task representing the asynchronous operation. The task result contains a <see cref="Result{T}"/> with the resolved <see cref="TenantId"/> if successful, or an error result.</returns>
+    /// <returns>A <see cref="ValueTask{TResult}"/> representing the asynchronous (or synchronously completed) operation. The result contains a <see cref="Result{T}"/> with the resolved <see cref="TenantId"/> if successful, or an error result.</returns>
     ValueTask<Result<TenantId>> ResolveTenantIdAsync(CancellationToken cancellationToken = default);
 }

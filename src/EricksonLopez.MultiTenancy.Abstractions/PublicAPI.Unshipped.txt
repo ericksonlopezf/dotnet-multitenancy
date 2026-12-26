@@ -1,4 +1,20 @@
 #nullable enable
+EricksonLopez.MultiTenancy.Features.FeatureFlag
+EricksonLopez.MultiTenancy.Features.FeatureFlag.Code.get -> string!
+EricksonLopez.MultiTenancy.Features.FeatureFlag.Equals(EricksonLopez.MultiTenancy.Features.FeatureFlag other) -> bool
+EricksonLopez.MultiTenancy.Features.FeatureFlag.FeatureFlag() -> void
+EricksonLopez.MultiTenancy.Features.FeatureFlag.FeatureFlag(string! code) -> void
+EricksonLopez.MultiTenancy.Features.FeatureFlag.IsEmpty.get -> bool
+EricksonLopez.MultiTenancy.Features.IFeatureGate
+EricksonLopez.MultiTenancy.Features.IFeatureGate.EnsureEnabledAsync(EricksonLopez.MultiTenancy.Features.FeatureFlag feature, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<EricksonLopez.Result.Result>
+EricksonLopez.MultiTenancy.Features.IFeatureGate.IsEnabledAsync(EricksonLopez.MultiTenancy.Features.FeatureFlag feature, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
+EricksonLopez.MultiTenancy.ExecutionPlane
+EricksonLopez.MultiTenancy.ExecutionPlane.Bootstrap = 4 -> EricksonLopez.MultiTenancy.ExecutionPlane
+EricksonLopez.MultiTenancy.ExecutionPlane.Control = 1 -> EricksonLopez.MultiTenancy.ExecutionPlane
+EricksonLopez.MultiTenancy.ExecutionPlane.M2M = 3 -> EricksonLopez.MultiTenancy.ExecutionPlane
+EricksonLopez.MultiTenancy.ExecutionPlane.Tenant = 2 -> EricksonLopez.MultiTenancy.ExecutionPlane
+EricksonLopez.MultiTenancy.ExecutionPlane.Unspecified = 0 -> EricksonLopez.MultiTenancy.ExecutionPlane
+EricksonLopez.MultiTenancy.ExecutionPlaneExtensions
 EricksonLopez.MultiTenancy.IBranchContext
 EricksonLopez.MultiTenancy.IBranchContext.AllBranchesAllowed.get -> bool
 EricksonLopez.MultiTenancy.IBranchContext.AllowedBranchIds.get -> System.Collections.Generic.IReadOnlyList<System.Guid>!
@@ -6,6 +22,31 @@ EricksonLopez.MultiTenancy.IBranchContext.BranchId.get -> System.Guid?
 EricksonLopez.MultiTenancy.ICompanyContext
 EricksonLopez.MultiTenancy.ICompanyContext.CompanyId.get -> System.Guid?
 EricksonLopez.MultiTenancy.ICompanyContext.HasCompanyContext.get -> bool
+EricksonLopez.MultiTenancy.IMultiPlaneContext
+EricksonLopez.MultiTenancy.IMultiPlaneContext.BranchId.get -> System.Guid?
+EricksonLopez.MultiTenancy.IMultiPlaneContext.CorrelationId.get -> string?
+EricksonLopez.MultiTenancy.IMultiPlaneContext.HasOrganizationUnitContext.get -> bool
+EricksonLopez.MultiTenancy.IMultiPlaneContext.HasTenantContext.get -> bool
+EricksonLopez.MultiTenancy.IMultiPlaneContext.IsAuthenticated.get -> bool
+EricksonLopez.MultiTenancy.IMultiPlaneContext.IsBackgroundExecution.get -> bool
+EricksonLopez.MultiTenancy.IMultiPlaneContext.OrganizationUnitId.get -> System.Guid?
+EricksonLopez.MultiTenancy.IMultiPlaneContext.Plane.get -> EricksonLopez.MultiTenancy.ExecutionPlane
+EricksonLopez.MultiTenancy.IMultiPlaneContext.ServicePrincipalId.get -> System.Guid?
+EricksonLopez.MultiTenancy.IMultiPlaneContext.TenantId.get -> EricksonLopez.MultiTenancy.TenantId
+EricksonLopez.MultiTenancy.IMultiPlaneContext.UserId.get -> System.Guid?
+EricksonLopez.MultiTenancy.IMultiPlaneContextAccessor
+EricksonLopez.MultiTenancy.IMultiPlaneContextAccessor.BeginScope(EricksonLopez.MultiTenancy.IMultiPlaneContext! context) -> System.IDisposable!
+EricksonLopez.MultiTenancy.IMultiPlaneContextAccessor.Current.get -> EricksonLopez.MultiTenancy.IMultiPlaneContext!
+EricksonLopez.MultiTenancy.MultiPlaneContextValidator
+EricksonLopez.MultiTenancy.MultiPlaneErrors
+EricksonLopez.MultiTenancy.MultiPlaneValidationOptions
+EricksonLopez.MultiTenancy.MultiPlaneValidationOptions.MultiPlaneValidationOptions() -> void
+EricksonLopez.MultiTenancy.MultiPlaneValidationOptions.RequireBackgroundForBootstrapPlane.get -> bool
+EricksonLopez.MultiTenancy.MultiPlaneValidationOptions.RequireBackgroundForBootstrapPlane.set -> void
+EricksonLopez.MultiTenancy.MultiPlaneValidationOptions.RequireCompanyInM2MPlane.get -> bool
+EricksonLopez.MultiTenancy.MultiPlaneValidationOptions.RequireCompanyInM2MPlane.set -> void
+EricksonLopez.MultiTenancy.MultiPlaneValidationOptions.RequireCompanyInTenantPlane.get -> bool
+EricksonLopez.MultiTenancy.MultiPlaneValidationOptions.RequireCompanyInTenantPlane.set -> void
 EricksonLopez.MultiTenancy.IOrganizationContext
 EricksonLopez.MultiTenancy.IPlatformAdminContext
 EricksonLopez.MultiTenancy.IPlatformAdminContext.AuditReason.get -> string?
@@ -41,12 +82,21 @@ EricksonLopez.MultiTenancy.ITenantStore<TTenant>.GetAllStreamAsync(System.Thread
 EricksonLopez.MultiTenancy.ITenantStore<TTenant>.GetTenantAsync(EricksonLopez.MultiTenancy.TenantId tenantId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<EricksonLopez.Result.Result<TTenant!>>!
 EricksonLopez.MultiTenancy.Serialization.TenantIdJsonConverter
 EricksonLopez.MultiTenancy.Serialization.TenantIdJsonConverter.TenantIdJsonConverter() -> void
+EricksonLopez.MultiTenancy.Serialization.TenantIdTypeConverter
+EricksonLopez.MultiTenancy.Serialization.TenantIdTypeConverter.TenantIdTypeConverter() -> void
 EricksonLopez.MultiTenancy.TenantId.CompareTo(EricksonLopez.MultiTenancy.TenantId other) -> int
 EricksonLopez.MultiTenancy.TenantId.CompareTo(object? obj) -> int
 EricksonLopez.MultiTenancy.TenantId.Equals(EricksonLopez.MultiTenancy.TenantId other) -> bool
 EricksonLopez.MultiTenancy.TenantId.IsEmpty.get -> bool
 EricksonLopez.MultiTenancy.TenantId.TenantId() -> void
 EricksonLopez.MultiTenancy.TenantId.TenantId(System.Guid value) -> void
+EricksonLopez.MultiTenancy.TenantId.ToString(string? format, System.IFormatProvider? formatProvider = null) -> string!
+EricksonLopez.MultiTenancy.TenantId.TryFormat(System.Span<byte> utf8Destination, out int bytesWritten) -> bool
+EricksonLopez.MultiTenancy.TenantId.TryFormat(System.Span<byte> utf8Destination, out int bytesWritten, System.ReadOnlySpan<char> format) -> bool
+EricksonLopez.MultiTenancy.TenantId.TryFormat(System.Span<byte> utf8Destination, out int bytesWritten, System.ReadOnlySpan<char> format, System.IFormatProvider? provider) -> bool
+EricksonLopez.MultiTenancy.TenantId.TryFormat(System.Span<char> destination, out int charsWritten) -> bool
+EricksonLopez.MultiTenancy.TenantId.TryFormat(System.Span<char> destination, out int charsWritten, System.ReadOnlySpan<char> format) -> bool
+EricksonLopez.MultiTenancy.TenantId.TryFormat(System.Span<char> destination, out int charsWritten, System.ReadOnlySpan<char> format, System.IFormatProvider? provider) -> bool
 EricksonLopez.MultiTenancy.TenantId.Value.get -> System.Guid
 EricksonLopez.MultiTenancy.TenantInactiveException
 EricksonLopez.MultiTenancy.TenantInactiveException.TenantId.get -> EricksonLopez.MultiTenancy.TenantId
@@ -77,13 +127,30 @@ EricksonLopez.MultiTenancy.TenantResolutionSource.MessageMetadata = 8 -> Erickso
 EricksonLopez.MultiTenancy.TenantResolutionSource.None = 0 -> EricksonLopez.MultiTenancy.TenantResolutionSource
 EricksonLopez.MultiTenancy.TenantResolutionSource.PlatformAdmin = 6 -> EricksonLopez.MultiTenancy.TenantResolutionSource
 EricksonLopez.MultiTenancy.TenantResolutionSource.Route = 2 -> EricksonLopez.MultiTenancy.TenantResolutionSource
+override EricksonLopez.MultiTenancy.Features.FeatureFlag.Equals(object? obj) -> bool
+override EricksonLopez.MultiTenancy.Features.FeatureFlag.GetHashCode() -> int
+override EricksonLopez.MultiTenancy.Features.FeatureFlag.ToString() -> string!
 override EricksonLopez.MultiTenancy.Serialization.TenantIdJsonConverter.Read(ref System.Text.Json.Utf8JsonReader reader, System.Type! typeToConvert, System.Text.Json.JsonSerializerOptions! options) -> EricksonLopez.MultiTenancy.TenantId
+override EricksonLopez.MultiTenancy.Serialization.TenantIdJsonConverter.ReadAsPropertyName(ref System.Text.Json.Utf8JsonReader reader, System.Type! typeToConvert, System.Text.Json.JsonSerializerOptions! options) -> EricksonLopez.MultiTenancy.TenantId
 override EricksonLopez.MultiTenancy.Serialization.TenantIdJsonConverter.Write(System.Text.Json.Utf8JsonWriter! writer, EricksonLopez.MultiTenancy.TenantId value, System.Text.Json.JsonSerializerOptions! options) -> void
+override EricksonLopez.MultiTenancy.Serialization.TenantIdJsonConverter.WriteAsPropertyName(System.Text.Json.Utf8JsonWriter! writer, EricksonLopez.MultiTenancy.TenantId value, System.Text.Json.JsonSerializerOptions! options) -> void
+override EricksonLopez.MultiTenancy.Serialization.TenantIdTypeConverter.CanConvertFrom(System.ComponentModel.ITypeDescriptorContext? context, System.Type! sourceType) -> bool
+override EricksonLopez.MultiTenancy.Serialization.TenantIdTypeConverter.CanConvertTo(System.ComponentModel.ITypeDescriptorContext? context, System.Type? destinationType) -> bool
+override EricksonLopez.MultiTenancy.Serialization.TenantIdTypeConverter.ConvertFrom(System.ComponentModel.ITypeDescriptorContext? context, System.Globalization.CultureInfo? culture, object! value) -> object?
+override EricksonLopez.MultiTenancy.Serialization.TenantIdTypeConverter.ConvertTo(System.ComponentModel.ITypeDescriptorContext? context, System.Globalization.CultureInfo? culture, object? value, System.Type! destinationType) -> object?
 override EricksonLopez.MultiTenancy.TenantId.GetHashCode() -> int
 override EricksonLopez.MultiTenancy.TenantId.ToString() -> string!
 override EricksonLopez.MultiTenancy.TenantInfo.Equals(object? obj) -> bool
 override EricksonLopez.MultiTenancy.TenantInfo.GetHashCode() -> int
 override EricksonLopez.MultiTenancy.TenantInfo.ToString() -> string!
+static EricksonLopez.MultiTenancy.Features.FeatureFlag.operator !=(EricksonLopez.MultiTenancy.Features.FeatureFlag left, EricksonLopez.MultiTenancy.Features.FeatureFlag right) -> bool
+static EricksonLopez.MultiTenancy.Features.FeatureFlag.operator ==(EricksonLopez.MultiTenancy.Features.FeatureFlag left, EricksonLopez.MultiTenancy.Features.FeatureFlag right) -> bool
+static EricksonLopez.MultiTenancy.ExecutionPlaneExtensions.ToWireCode(this EricksonLopez.MultiTenancy.ExecutionPlane plane) -> string!
+static EricksonLopez.MultiTenancy.ExecutionPlaneExtensions.TryParseWireCode(string? value, out EricksonLopez.MultiTenancy.ExecutionPlane plane) -> bool
+static EricksonLopez.MultiTenancy.ExecutionPlaneExtensions.TryParseWireCode(System.ReadOnlySpan<char> value, out EricksonLopez.MultiTenancy.ExecutionPlane plane) -> bool
+static EricksonLopez.MultiTenancy.MultiPlaneContextValidator.Validate(EricksonLopez.MultiTenancy.IMultiPlaneContext! context, EricksonLopez.MultiTenancy.MultiPlaneValidationOptions? options = null) -> EricksonLopez.Result.Result
+static EricksonLopez.MultiTenancy.MultiPlaneContextValidator.ValidateRequiredPlane(EricksonLopez.MultiTenancy.IMultiPlaneContext! context, EricksonLopez.MultiTenancy.ExecutionPlane expectedPlane, EricksonLopez.MultiTenancy.MultiPlaneValidationOptions? options = null) -> EricksonLopez.Result.Result
+static EricksonLopez.MultiTenancy.MultiPlaneErrors.PlaneForbidden(EricksonLopez.MultiTenancy.ExecutionPlane expectedPlane, EricksonLopez.MultiTenancy.ExecutionPlane actualPlane) -> EricksonLopez.Result.Error!
 static EricksonLopez.MultiTenancy.TenantErrors.Inactive(EricksonLopez.MultiTenancy.TenantId tenantId) -> EricksonLopez.Result.Error!
 static EricksonLopez.MultiTenancy.TenantErrors.InvalidId(string? value) -> EricksonLopez.Result.Error!
 static EricksonLopez.MultiTenancy.TenantErrors.NotFound(EricksonLopez.MultiTenancy.TenantId tenantId) -> EricksonLopez.Result.Error!
@@ -116,6 +183,18 @@ static EricksonLopez.MultiTenancy.TenantId.TryCreate(System.Guid value, out Eric
 static EricksonLopez.MultiTenancy.TenantId.TryCreate(System.ReadOnlySpan<char> value, out EricksonLopez.MultiTenancy.TenantId tenantId) -> bool
 static EricksonLopez.MultiTenancy.TenantInfo.operator !=(EricksonLopez.MultiTenancy.TenantInfo? left, EricksonLopez.MultiTenancy.TenantInfo? right) -> bool
 static EricksonLopez.MultiTenancy.TenantInfo.operator ==(EricksonLopez.MultiTenancy.TenantInfo? left, EricksonLopez.MultiTenancy.TenantInfo? right) -> bool
+static readonly EricksonLopez.MultiTenancy.MultiPlaneErrors.BootstrapNetworkProhibited -> EricksonLopez.Result.Error!
+static readonly EricksonLopez.MultiTenancy.MultiPlaneErrors.BootstrapPlaneContaminated -> EricksonLopez.Result.Error!
+static readonly EricksonLopez.MultiTenancy.MultiPlaneErrors.CompanyContextMissing -> EricksonLopez.Result.Error!
+static readonly EricksonLopez.MultiTenancy.MultiPlaneErrors.ControlPlaneContaminated -> EricksonLopez.Result.Error!
+static readonly EricksonLopez.MultiTenancy.MultiPlaneErrors.EmptyIdentifierProhibited -> EricksonLopez.Result.Error!
+static readonly EricksonLopez.MultiTenancy.MultiPlaneErrors.M2MContextIncomplete -> EricksonLopez.Result.Error!
+static readonly EricksonLopez.MultiTenancy.MultiPlaneErrors.M2MHumanUserProhibited -> EricksonLopez.Result.Error!
+static readonly EricksonLopez.MultiTenancy.MultiPlaneErrors.OrphanBranchContext -> EricksonLopez.Result.Error!
+static readonly EricksonLopez.MultiTenancy.MultiPlaneErrors.TenantContextMissing -> EricksonLopez.Result.Error!
+static readonly EricksonLopez.MultiTenancy.MultiPlaneErrors.TenantPlaneServicePrincipalProhibited -> EricksonLopez.Result.Error!
+static readonly EricksonLopez.MultiTenancy.MultiPlaneErrors.UnauthenticatedPrincipal -> EricksonLopez.Result.Error!
+static readonly EricksonLopez.MultiTenancy.MultiPlaneErrors.UnspecifiedPlane -> EricksonLopez.Result.Error!
 static readonly EricksonLopez.MultiTenancy.TenantErrors.Unresolved -> EricksonLopez.Result.Error!
 static readonly EricksonLopez.MultiTenancy.TenantId.Empty -> EricksonLopez.MultiTenancy.TenantId
 virtual EricksonLopez.MultiTenancy.TenantInfo.<Clone>$() -> EricksonLopez.MultiTenancy.TenantInfo!

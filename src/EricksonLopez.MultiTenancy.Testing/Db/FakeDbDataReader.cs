@@ -27,7 +27,7 @@ public class FakeDbDataReader : DbDataReader
     /// </summary>
     /// <param name="columnNames">The column names for the reader schema.</param>
     /// <param name="rows">The data rows to expose through the reader.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="columnNames"/> or <paramref name="rows"/> is <see langword="null"/></exception>
+    /// <exception cref="ArgumentNullException"><paramref name="columnNames"/> or <paramref name="rows"/> is <see langword="null"/>.</exception>
     public FakeDbDataReader(IEnumerable<string> columnNames, IEnumerable<object?[]> rows)
     {
         ArgumentNullException.ThrowIfNull(columnNames);
@@ -117,7 +117,13 @@ public class FakeDbDataReader : DbDataReader
     public override string GetDataTypeName(int ordinal) => GetFieldType(ordinal).Name;
 
     /// <inheritdoc />
-    public override Type GetFieldType(int ordinal) => _rows[_currentRowIndex][ordinal]?.GetType() ?? typeof(object);
+    [UnconditionalSuppressMessage("Trimming", "IL2073:Target method return value does not satisfy DynamicallyAccessedMembersAttribute", Justification = "In-memory test double inspects runtime Type of pre-instantiated row values.")]
+    [return: DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicProperties)]
+    public override Type GetFieldType(int ordinal)
+    {
+        var row = _rows.ElementAtOrDefault(_currentRowIndex) ?? _rows.FirstOrDefault();
+        return row?[ordinal]?.GetType() ?? typeof(object);
+    }
 
     /// <inheritdoc />
     public override bool GetBoolean(int ordinal) => (bool)_rows[_currentRowIndex][ordinal]!;

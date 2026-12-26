@@ -18,9 +18,7 @@ public class PostgreSqlRlsExtensionsTests
     private static readonly Guid ExpectedGuid = Guid.Parse("dddddddd-0000-0000-0000-000000000004");
     private static readonly TenantId ExpectedTenantId = new TenantId(ExpectedGuid);
 
-    // ─────────────────────────────────────────────────────────
     // SetTenantRlsContextAsync
-    // ─────────────────────────────────────────────────────────
 
     [Fact]
     public async Task SetTenantRlsContextAsync_NullConnection_ThrowsArgumentNullException()
@@ -100,13 +98,12 @@ public class PostgreSqlRlsExtensionsTests
         await connection.SetTenantRlsContextAsync(transaction, context, sessionVariable: "custom.tenant");
 
         var cmd = connection.Commands.Single();
-        cmd.CommandText.Should().Be($"SET LOCAL \"custom.tenant\" = '{ExpectedGuid}'");
+        cmd.CommandText.Should().Be("SELECT set_config('custom.tenant', @TenantId, true);");
+        cmd.Parameters["TenantId"].Value.Should().Be(ExpectedGuid.ToString());
         cmd.Transaction.Should().BeSameAs(transaction);
     }
 
-    // ─────────────────────────────────────────────────────────
     // BeginTenantTransactionAsync
-    // ─────────────────────────────────────────────────────────
 
     [Fact]
     public async Task BeginTenantTransactionAsync_NullConnection_ThrowsArgumentNullException()
@@ -140,7 +137,8 @@ public class PostgreSqlRlsExtensionsTests
 
         var cmd = connection.Commands.Single();
         cmd.Transaction.Should().BeSameAs(transaction);
-        cmd.CommandText.Should().Be($"SET LOCAL \"app.current_tenant_id\" = '{ExpectedGuid}'");
+        cmd.CommandText.Should().Be("SELECT set_config('app.current_tenant_id', @TenantId, true);");
+        cmd.Parameters["TenantId"].Value.Should().Be(ExpectedGuid.ToString());
     }
 
     [Fact]
@@ -204,6 +202,271 @@ public class PostgreSqlRlsExtensionsTests
 
         var act = () => connection.BeginTenantTransactionAsync(context);
         await act.Should().ThrowAsync<TenantNotFoundException>();
+    }
+
+    // SetDualTenantContextAsync
+
+    [Fact]
+    public async Task SetDualTenantContextAsync_NullConnection_ThrowsArgumentNullException()
+    {
+        FakeDbConnection connection = null!;
+        var act = () => connection.SetDualTenantContextAsync(ExpectedGuid, ExpectedGuid);
+        await act.Should().ThrowAsync<ArgumentNullException>().WithParameterName("connection");
+    }
+
+    [Fact]
+    public async Task SetDualTenantContextAsync_EmptyCompanySessionVariable_ThrowsArgumentException()
+    {
+        var connection = new FakeDbConnection();
+        var act = () => connection.SetDualTenantContextAsync(
+            ExpectedGuid,
+            ExpectedGuid,
+            transaction: null,
+            companySessionVariable: "   ");
+
+        (await act.Should().ThrowAsync<ArgumentException>().WithParameterName("companySessionVariable"))
+            .WithMessage("Session variable name must not be null or whitespace. (Parameter 'companySessionVariable')");
+    }
+
+    [Fact]
+    public async Task SetDualTenantContextAsync_InvalidCompanySessionVariable_ThrowsArgumentException()
+    {
+        var connection = new FakeDbConnection();
+        var act = () => connection.SetDualTenantContextAsync(
+            ExpectedGuid,
+            ExpectedGuid,
+            transaction: null,
+            companySessionVariable: "invalid var with spaces; DROP TABLE");
+
+        (await act.Should().ThrowAsync<ArgumentException>().WithParameterName("companySessionVariable"))
+            .WithMessage("*Session variable name must be alphanumeric*");
+    }
+
+    [Fact]
+    public async Task SetDualTenantContextAsync_EmptyTenantSessionVariable_ThrowsArgumentException()
+    {
+        var connection = new FakeDbConnection();
+        var act = () => connection.SetDualTenantContextAsync(
+            ExpectedGuid,
+            ExpectedGuid,
+            transaction: null,
+            tenantSessionVariable: "   ");
+
+        (await act.Should().ThrowAsync<ArgumentException>().WithParameterName("tenantSessionVariable"))
+            .WithMessage("Session variable name must not be null or whitespace. (Parameter 'tenantSessionVariable')");
+    }
+
+    [Fact]
+    public async Task SetDualTenantContextAsync_InvalidTenantSessionVariable_ThrowsArgumentException()
+    {
+        var connection = new FakeDbConnection();
+        var act = () => connection.SetDualTenantContextAsync(
+            ExpectedGuid,
+            ExpectedGuid,
+            transaction: null,
+            tenantSessionVariable: "invalid var with spaces; DROP TABLE");
+
+        (await act.Should().ThrowAsync<ArgumentException>().WithParameterName("tenantSessionVariable"))
+            .WithMessage("*Session variable name must be alphanumeric*");
+    }
+
+    [Fact]
+    public async Task SetDualTenantContextAsync_WithoutTransaction_ThrowsInvalidOperationException()
+    {
+        var connection = new FakeDbConnection();
+
+        var act = () => connection.SetDualTenantContextAsync(ExpectedGuid, ExpectedGuid);
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*isLocal = true*DbTransaction*");
+    }
+
+    [Fact]
+    public async Task SetDualTenantContextAsync_ClosedConnection_OpensConnectionAutomatically()
+    {
+        var connection = new FakeDbConnection();
+        connection.State.Should().Be(ConnectionState.Closed);
+
+        await connection.SetDualTenantContextAsync(ExpectedGuid, ExpectedGuid, isLocal: false);
+
+        connection.State.Should().Be(ConnectionState.Open);
+        connection.Commands.Should().HaveCount(1);
+    }
+
+    [Fact]
+    public async Task SetDualTenantContextAsync_OpenConnection_DoesNotReopen()
+    {
+        var connection = new FakeDbConnection();
+        connection.Open();
+        var tx = new FakeDbTransaction(connection, IsolationLevel.ReadCommitted);
+
+        await connection.SetDualTenantContextAsync(ExpectedGuid, ExpectedGuid, tx);
+
+        connection.State.Should().Be(ConnectionState.Open);
+        connection.Commands.Should().HaveCount(1);
+    }
+
+    [Fact]
+    public async Task SetDualTenantContextAsync_ValidGuids_ExecutesSingleRoundtripWithParameters()
+    {
+        var connection = new FakeDbConnection();
+        var tx = new FakeDbTransaction(connection, IsolationLevel.ReadCommitted);
+        var companyId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var tenantId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+
+        await connection.SetDualTenantContextAsync(companyId, tenantId, tx);
+
+        connection.Commands.Should().HaveCount(1);
+        var cmd = connection.Commands.Single();
+        cmd.CommandText.Should().Be("SELECT set_config('app.current_company_id', @CompanyId, true), set_config('app.current_tenant_id', @TenantId, true);");
+        cmd.Parameters["CompanyId"].Value.Should().Be(companyId.ToString());
+        cmd.Parameters["TenantId"].Value.Should().Be(tenantId.ToString());
+        cmd.Transaction.Should().BeSameAs(tx);
+    }
+
+    [Fact]
+    public async Task SetDualTenantContextAsync_WithActiveTransaction_BindsTransaction()
+    {
+        var connection = new FakeDbConnection();
+        connection.Open();
+        var transaction = new FakeDbTransaction(connection, IsolationLevel.ReadCommitted);
+        var companyId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+
+        await connection.SetDualTenantContextAsync(companyId, tenantId, transaction);
+
+        var cmd = connection.Commands.Single();
+        cmd.Transaction.Should().BeSameAs(transaction);
+        cmd.Parameters["CompanyId"].Value.Should().Be(companyId.ToString());
+        cmd.Parameters["TenantId"].Value.Should().Be(tenantId.ToString());
+    }
+
+    [Fact]
+    public async Task SetDualTenantContextAsync_EmptyGuids_PassesEmptyStrings()
+    {
+        var connection = new FakeDbConnection();
+        var tx = new FakeDbTransaction(connection, IsolationLevel.ReadCommitted);
+
+        await connection.SetDualTenantContextAsync(Guid.Empty, Guid.Empty, tx);
+
+        var cmd = connection.Commands.Single();
+        cmd.Parameters["CompanyId"].Value.Should().Be(string.Empty);
+        cmd.Parameters["TenantId"].Value.Should().Be(string.Empty);
+    }
+
+    [Fact]
+    public async Task SetDualTenantContextAsync_CustomSessionVariables_ExecutesWithCustomNames()
+    {
+        var connection = new FakeDbConnection();
+        var tx = new FakeDbTransaction(connection, IsolationLevel.ReadCommitted);
+        var companyId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+
+        await connection.SetDualTenantContextAsync(
+            companyId,
+            tenantId,
+            transaction: tx,
+            companySessionVariable: "fiscal.custom_company",
+            tenantSessionVariable: "fiscal.custom_tenant");
+
+        var cmd = connection.Commands.Single();
+        cmd.CommandText.Should().Be("SELECT set_config('fiscal.custom_company', @CompanyId, true), set_config('fiscal.custom_tenant', @TenantId, true);");
+        cmd.Parameters["CompanyId"].Value.Should().Be(companyId.ToString());
+        cmd.Parameters["TenantId"].Value.Should().Be(tenantId.ToString());
+    }
+
+    [Fact]
+    public async Task SetDualTenantContextAsync_CancelledToken_ThrowsOperationCanceledException()
+    {
+        var connection = new FakeDbConnection();
+        var tx = new FakeDbTransaction(connection, IsolationLevel.ReadCommitted);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var act = () => connection.SetDualTenantContextAsync(ExpectedGuid, ExpectedGuid, tx, cancellationToken: cts.Token);
+        await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    // BeginDualTenantTransactionAsync
+
+    [Fact]
+    public async Task BeginDualTenantTransactionAsync_NullConnection_ThrowsArgumentNullException()
+    {
+        FakeDbConnection connection = null!;
+        var act = () => connection.BeginDualTenantTransactionAsync(ExpectedGuid, ExpectedGuid);
+        await act.Should().ThrowAsync<ArgumentNullException>().WithParameterName("connection");
+    }
+
+    [Fact]
+    public async Task BeginDualTenantTransactionAsync_ClosedConnection_OpensConnectionAndStartsTransaction()
+    {
+        var connection = new FakeDbConnection();
+        var companyId = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+
+        var transaction = await connection.BeginDualTenantTransactionAsync(companyId, tenantId, IsolationLevel.Serializable);
+
+        connection.State.Should().Be(ConnectionState.Open);
+        transaction.IsolationLevel.Should().Be(IsolationLevel.Serializable);
+
+        var cmd = connection.Commands.Single();
+        cmd.Transaction.Should().BeSameAs(transaction);
+        cmd.CommandText.Should().Be("SELECT set_config('app.current_company_id', @CompanyId, true), set_config('app.current_tenant_id', @TenantId, true);");
+        cmd.Parameters["CompanyId"].Value.Should().Be(companyId.ToString());
+        cmd.Parameters["TenantId"].Value.Should().Be(tenantId.ToString());
+    }
+
+    [Fact]
+    public async Task BeginDualTenantTransactionAsync_OpenConnection_StartsTransactionWithoutReopening()
+    {
+        var connection = new FakeDbConnection();
+        connection.Open();
+
+        var transaction = await connection.BeginDualTenantTransactionAsync(ExpectedGuid, ExpectedGuid);
+
+        connection.State.Should().Be(ConnectionState.Open);
+        transaction.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task BeginDualTenantTransactionAsync_SetContextFails_RollbacksAndDisposesTransaction()
+    {
+        var connection = new FakeDbConnection();
+
+        var act = () => connection.BeginDualTenantTransactionAsync(
+            ExpectedGuid,
+            ExpectedGuid,
+            companySessionVariable: "invalid name with space");
+
+        await act.Should().ThrowAsync<ArgumentException>();
+
+        var transaction = connection.Transactions.Single();
+        transaction.IsRolledBack.Should().BeTrue();
+        transaction.IsDisposed.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task BeginDualTenantTransactionAsync_CancelledToken_ThrowsOperationCanceledException()
+    {
+        var connection = new FakeDbConnection();
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var act = () => connection.BeginDualTenantTransactionAsync(ExpectedGuid, ExpectedGuid, cancellationToken: cts.Token);
+        await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    public async Task BeginDualTenantTransactionAsync_WhenRollbackThrows_PreservesOriginalException()
+    {
+        var connection = new ThrowingRollbackConnection();
+
+        var act = () => connection.BeginDualTenantTransactionAsync(
+            ExpectedGuid,
+            ExpectedGuid,
+            companySessionVariable: "invalid name with space");
+
+        await act.Should().ThrowAsync<ArgumentException>();
     }
 
     private static ITenantContext CreateContext(TenantId id)

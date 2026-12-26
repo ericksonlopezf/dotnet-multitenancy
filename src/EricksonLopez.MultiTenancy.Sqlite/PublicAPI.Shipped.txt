@@ -1,0 +1,23 @@
+#nullable enable
+EricksonLopez.MultiTenancy.Sqlite.ISqliteTenantConnectionFactory
+EricksonLopez.MultiTenancy.Sqlite.ISqliteTenantConnectionFactory.BuildConnectionString(EricksonLopez.MultiTenancy.ITenantInfo! tenant) -> string!
+EricksonLopez.MultiTenancy.Sqlite.ISqliteTenantConnectionFactory.CreateConnection(EricksonLopez.MultiTenancy.ITenantInfo! tenant) -> System.Data.Common.DbConnection!
+EricksonLopez.MultiTenancy.Sqlite.SqliteTenantConnectionFactory
+EricksonLopez.MultiTenancy.Sqlite.SqliteTenantConnectionFactory.BuildConnectionString(EricksonLopez.MultiTenancy.ITenantInfo! tenant) -> string!
+EricksonLopez.MultiTenancy.Sqlite.SqliteTenantConnectionFactory.CreateConnection(EricksonLopez.MultiTenancy.ITenantInfo! tenant) -> System.Data.Common.DbConnection!
+EricksonLopez.MultiTenancy.Sqlite.SqliteTenantConnectionFactory.SqliteTenantConnectionFactory(string! connectionStringTemplate, System.Func<string!, System.Data.Common.DbConnection!>? connectionFactory = null) -> void
+EricksonLopez.MultiTenancy.Sqlite.SqliteTenantExtensions
+EricksonLopez.MultiTenancy.Sqlite.SqliteTenantSessionTransaction
+EricksonLopez.MultiTenancy.Sqlite.SqliteTenantSessionTransaction.InnerTransaction.get -> System.Data.Common.DbTransaction!
+EricksonLopez.MultiTenancy.Sqlite.SqliteTenantSessionTransaction.SqliteTenantSessionTransaction(System.Data.Common.DbTransaction! innerTransaction, System.Data.Common.DbConnection! connection, System.Func<System.Data.Common.DbConnection!, System.Threading.Tasks.Task!>! resetAction) -> void
+EricksonLopez.MultiTenancy.Sqlite.SqliteTenantSessionTransaction.SqliteTenantSessionTransaction(System.Data.Common.DbTransaction! innerTransaction, System.Data.Common.DbConnection! connection, System.Func<System.Data.Common.DbConnection!, System.Threading.Tasks.Task!>! resetAction, System.Action<System.Data.Common.DbConnection!>? syncResetAction) -> void
+override EricksonLopez.MultiTenancy.Sqlite.SqliteTenantSessionTransaction.Commit() -> void
+override EricksonLopez.MultiTenancy.Sqlite.SqliteTenantSessionTransaction.CommitAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+override EricksonLopez.MultiTenancy.Sqlite.SqliteTenantSessionTransaction.DisposeAsync() -> System.Threading.Tasks.ValueTask
+override EricksonLopez.MultiTenancy.Sqlite.SqliteTenantSessionTransaction.IsolationLevel.get -> System.Data.IsolationLevel
+override EricksonLopez.MultiTenancy.Sqlite.SqliteTenantSessionTransaction.Rollback() -> void
+override EricksonLopez.MultiTenancy.Sqlite.SqliteTenantSessionTransaction.RollbackAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static EricksonLopez.MultiTenancy.Sqlite.SqliteTenantExtensions.BeginTenantTransactionAsync(this System.Data.Common.DbConnection! connection, EricksonLopez.MultiTenancy.ITenantContext! tenantContext, System.Data.IsolationLevel isolationLevel = System.Data.IsolationLevel.ReadCommitted, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Data.Common.DbTransaction!>!
+static EricksonLopez.MultiTenancy.Sqlite.SqliteTenantExtensions.ResetTenantContext(this System.Data.Common.DbConnection! connection, System.Data.Common.DbTransaction? transaction = null) -> void
+static EricksonLopez.MultiTenancy.Sqlite.SqliteTenantExtensions.ResetTenantContextAsync(this System.Data.Common.DbConnection! connection, System.Data.Common.DbTransaction? transaction = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static EricksonLopez.MultiTenancy.Sqlite.SqliteTenantExtensions.SetTenantContextAsync(this System.Data.Common.DbConnection! connection, EricksonLopez.MultiTenancy.ITenantContext! tenantContext, System.Data.Common.DbTransaction? transaction = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!

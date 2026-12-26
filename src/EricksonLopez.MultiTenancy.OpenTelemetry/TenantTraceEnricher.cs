@@ -10,6 +10,7 @@ namespace EricksonLopez.MultiTenancy.OpenTelemetry;
 public sealed class TenantTraceEnricher : ITenantTraceEnricher
 {
     /// <inheritdoc />
+    /// <exception cref="ArgumentNullException"><paramref name="context"/> is <see langword="null"/>.</exception>
     public void Enrich(ITenantContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

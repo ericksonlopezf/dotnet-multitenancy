@@ -12,5 +12,6 @@ public class MultiTenancyOptions<TTenant> where TTenant : class, ITenantInfo, ne
     /// <summary>
     /// Gets or sets the collection of tenants registered at application startup.
     /// </summary>
+    /// <value>A mutable list of tenant metadata entries. The default value is an empty list.</value>
     public List<TTenant> Tenants { get; set; } = new();
 }

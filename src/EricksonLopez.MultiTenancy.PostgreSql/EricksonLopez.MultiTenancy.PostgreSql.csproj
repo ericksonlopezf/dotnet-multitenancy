@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <Description>PostgreSQL Row Level Security (RLS) integration for EricksonLopez.MultiTenancy. Provides transaction-scoped tenant context propagation via SET LOCAL for connection-pool-safe tenant isolation.</Description>
-    <PackageTags>$(CommonPackageTags);postgresql;npgsql;rls;row-level-security;database-isolation;tenant-store;dapper;sql;native-aot</PackageTags>
+    <PackageTags>$(CommonPackageTags);postgresql;npgsql;rls;row-level-security;database-isolation;tenant-store;dapper;sql</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>
@@ -17,4 +17,7 @@
     <ProjectReference Include="..\EricksonLopez.MultiTenancy.Abstractions\EricksonLopez.MultiTenancy.Abstractions.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="All" />
+  </ItemGroup>
 </Project>

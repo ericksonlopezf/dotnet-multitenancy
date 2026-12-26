@@ -1,4 +1,4 @@
-# Copyright © Erickson Lopez. MIT License.
+# Copyright (c) Erickson Lopez. MIT License.
 $allowedExceptions = @(
     "README.md",
     "CHANGELOG.md",
@@ -39,6 +39,6 @@ if ($violations.Count -gt 0) {
     }
     exit 1
 } else {
-    Write-Host "✅ All $checkedCount markdown files conform to kebab-case conventions." -ForegroundColor Green
+    Write-Host "[OK] All $checkedCount markdown files conform to kebab-case conventions." -ForegroundColor Green
     exit 0
 }

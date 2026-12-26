@@ -199,6 +199,30 @@ public class MySqlTenantSessionTransactionRegressionTests
     }
 
     [Fact]
+    public void Dispose_WithoutSyncResetAction_ExecutesInlineOnCallingThreadWithoutTaskRun()
+    {
+        var innerTx = Substitute.For<DbTransaction>();
+        var connection = new FakeDbConnection();
+        connection.Open();
+
+        var callingThreadId = Environment.CurrentManagedThreadId;
+        int executionThreadId = -1;
+
+        var sessionTx = new MySqlTenantSessionTransaction(
+            innerTx,
+            connection,
+            _ =>
+            {
+                executionThreadId = Environment.CurrentManagedThreadId;
+                return Task.CompletedTask;
+            });
+
+        sessionTx.Dispose();
+
+        executionThreadId.Should().Be(callingThreadId);
+    }
+
+    [Fact]
     public async Task SetTenantSessionVariableAsync_WithInvalidVariableName_ThrowsArgumentException()
     {
         var connection = new FakeDbConnection();

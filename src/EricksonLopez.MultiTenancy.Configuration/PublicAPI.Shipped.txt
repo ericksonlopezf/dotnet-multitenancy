@@ -1,0 +1,13 @@
+#nullable enable
+EricksonLopez.MultiTenancy.Configuration.ConfigurationMultiTenancyBuilderExtensions
+EricksonLopez.MultiTenancy.Configuration.ConfigurationTenantStore<TTenant>
+EricksonLopez.MultiTenancy.Configuration.ConfigurationTenantStore<TTenant>.ConfigurationTenantStore(Microsoft.Extensions.Options.IOptionsMonitor<EricksonLopez.MultiTenancy.Configuration.MultiTenancyOptions<TTenant!>!>! optionsMonitor) -> void
+EricksonLopez.MultiTenancy.Configuration.ConfigurationTenantStore<TTenant>.Dispose() -> void
+EricksonLopez.MultiTenancy.Configuration.ConfigurationTenantStore<TTenant>.GetAllStreamAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<TTenant!>!
+EricksonLopez.MultiTenancy.Configuration.ConfigurationTenantStore<TTenant>.GetTenantAsync(EricksonLopez.MultiTenancy.TenantId tenantId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<EricksonLopez.Result.Result<TTenant!>>!
+EricksonLopez.MultiTenancy.Configuration.ConfigurationTenantStore<TTenant>.GetTenantByIdentifierAsync(string! identifier, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<EricksonLopez.Result.Result<TTenant!>>!
+EricksonLopez.MultiTenancy.Configuration.MultiTenancyOptions<TTenant>
+EricksonLopez.MultiTenancy.Configuration.MultiTenancyOptions<TTenant>.MultiTenancyOptions() -> void
+EricksonLopez.MultiTenancy.Configuration.MultiTenancyOptions<TTenant>.Tenants.get -> System.Collections.Generic.List<TTenant!>!
+EricksonLopez.MultiTenancy.Configuration.MultiTenancyOptions<TTenant>.Tenants.set -> void
+static EricksonLopez.MultiTenancy.Configuration.ConfigurationMultiTenancyBuilderExtensions.AddConfigurationTenantStore<TTenant>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<EricksonLopez.MultiTenancy.Configuration.MultiTenancyOptions<TTenant!>!>! configureOptions) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

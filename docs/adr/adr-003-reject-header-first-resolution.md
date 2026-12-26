@@ -7,62 +7,40 @@ Accepted
 2026-09-04
 
 ## Context
-The original `AddAspNetCoreMultiTenancy()` registers resolution strategies in this order:
-1. `HeaderTenantResolutionStrategy` (X-Tenant-ID header)
-2. `ClaimTenantResolutionStrategy` (JWT tenant_id claim)
-3. `HostTenantResolutionStrategy` (subdomain)
+Early multi-tenancy pipelines registered `HeaderTenantResolutionStrategy` (`X-Tenant-ID`) ahead of `ClaimTenantResolutionStrategy` (JWT `tenant_id` claim) and short-circuited on the first non-empty match. Under that model, a client-supplied `X-Tenant-ID` HTTP header silently overrode an authenticated JWT claim, enabling trivial cross-tenant spoofing:
 
-The first non-empty result wins. This means a client-supplied `X-Tenant-ID` HTTP header can silently override an authenticated JWT claim, enabling trivial tenant spoofing.
-
-Example attack:
-```
-JWT: { "sub": "user-123", "tenant_id": "legitimate-tenant" }
-Header: X-Tenant-ID: victim-tenant
-Result: Resolved tenant = "victim-tenant" ← WRONG
+```text
+JWT:    { "sub": "user-123", "tenant_id": "11111111-1111-1111-1111-111111111111" }
+Header: X-Tenant-ID: 22222222-2222-2222-2222-222222222222
+Result: Resolved tenant = "22222222-..." (SPOOFED!)
 ```
 
 ## Decision
-Header-based resolution is **removed from default registration**. It is available as an opt-in extension for internal service-to-service communication only.
-
-Default resolution order:
-1. `ClaimTenantResolutionStrategy` (JWT) — highest trust
-2. `RouteTenantResolutionStrategy` — URL structure
-3. `HostTenantResolutionStrategy` — DNS
-
-Header strategy: only available via explicit `services.AddInternalHeaderTenantResolution()`.
-
-Additionally, when two strategies with different trust levels both resolve a tenant ID and they differ, the middleware MUST:
-1. Log a security warning with both resolved values
-2. Reject the request (return 400 or 401 depending on authentication state)
-3. Never silently pick one value over the other
+1. **Removed from Default Pipeline:** Header-based resolution is excluded from `services.AddAspNetCoreMultiTenancy()`, which registers **`ClaimTenantResolutionStrategy` by default**. Additional transport strategies (`AddHostNameTenantStrategy()`, `AddRouteTenantStrategy()`, `AddBasePathStrategy()`) are composed explicitly by the host application.
+2. **Cryptographic Shared-Secret Gateway Header:** For internal API gateway / reverse-proxy architectures where an upstream edge proxy injects `X-Tenant-ID`, applications MUST use the shared-secret overload:
+   ```csharp
+   services.AddInternalHeaderTenantResolution(
+       expectedSharedSecret: configuration["Gateway:SharedSecret"]!,
+       headerName: "X-Tenant-ID",
+       secretHeaderName: "X-Gateway-Secret");
+   ```
+   This registers `InternalGatewayHeaderTenantResolutionStrategy`, which validates `X-Gateway-Secret` in constant time before trusting `X-Tenant-ID`. (The parameterless `AddInternalHeaderTenantResolution()` registers unverified `HeaderTenantResolutionStrategy` and must only be used in isolated local development or pre-scrubbed internal test harnesses.)
+3. **Non-Short-Circuiting Conflict & Anti-Spoofing Enforcement (`ADR-008`):**
+   - When two or more active strategies resolve distinct non-empty `TenantId` values on the same request, `TenantResolutionMiddleware` logs a security warning and fails closed immediately — throwing `TenantResolutionConflictException` or returning **`HTTP 409 Conflict`** Problem Details (`WriteProblemDetailsOnConflict = true`).
+   - When an authenticated `ClaimsPrincipal` carries a tenant claim that mismatches the resolved tenant (or when an untrusted `Header` strategy resolves a tenant for an authenticated user lacking a matching tenant claim), `TenantResolutionMiddleware` rejects the request with **`HTTP 403 Forbidden`**.
 
 ## Why
-1. HTTP headers are client-controlled and trivially forgeable.
-2. JWT claims have cryptographic integrity (server-signed).
-3. Silently overriding a cryptographically-verified identity with a client-provided string is an elementary security mistake.
-4. The "first match wins" pattern is dangerous when strategies are ordered by priority but can yield different results.
+1. Raw HTTP headers from public clients are trivially forgeable.
+2. Authenticated JWT/cookie claims carry cryptographic integrity verified by ASP.NET Core authentication middleware.
+3. Evaluating all registered strategies without short-circuiting guarantees that contradictory transport vectors can never silently mask one another.
 
 ## Security Impact
-**Critical positive.** Eliminates T01 (tenant spoofing via header) from the threat model. Any implementation that allowed header-before-JWT was vulnerable to trivial cross-tenant access.
+**Critical positive.** Eliminates header-override tenant spoofing (`THR-01` / `THR-02`).
 
-## Architecture Impact
-Breaking change. Any application that relied on `X-Tenant-ID` header for tenant resolution must:
-1. Ensure the header is set by a trusted internal service (not by end users), AND
-2. Call `services.AddInternalHeaderTenantResolution()` explicitly.
-
-Applications relying on header resolution from end-user clients must migrate to JWT claim-based resolution.
-
-## Performance Impact
-None — no performance change from reordering strategy execution.
-
-## AOT Impact
-None.
-
-## Migration
-1. If your application uses header-based resolution from authenticated users: migrate to JWT tenant_id claims.
-2. If your application uses header-based resolution for internal service calls: add `services.AddInternalHeaderTenantResolution()`.
-3. Remove any dependency on `HeaderTenantResolutionStrategy` being included by default.
+## Performance & AOT Impact
+Negligible — zero reflection, zero dynamic code generation, full Native AOT compatibility.
 
 ## Related Components
-- `TenantResolutionMiddleware` (conflict detection added)
-- `AspNetCoreMultiTenancyExtensions.AddAspNetCoreMultiTenancy()` (strategy list updated)
+- `TenantResolutionMiddleware` (`ADR-008` fail-closed `409 Conflict` & `403 Forbidden` principal anti-spoofing)
+- `InternalGatewayHeaderTenantResolutionStrategy` & `HeaderTenantResolutionStrategy`
+- `AspNetCoreMultiTenancyExtensions.AddAspNetCoreMultiTenancy()`

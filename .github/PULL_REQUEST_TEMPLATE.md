@@ -11,6 +11,7 @@ Select all packages modified in this PR:
 - [ ] `EricksonLopez.MultiTenancy.Analyzers`
 - [ ] `EricksonLopez.MultiTenancy.AspNetCore`
 - [ ] `EricksonLopez.MultiTenancy.Authentication`
+- [ ] `EricksonLopez.MultiTenancy.Caching`
 - [ ] `EricksonLopez.MultiTenancy.Configuration`
 - [ ] `EricksonLopez.MultiTenancy.Dapper`
 - [ ] `EricksonLopez.MultiTenancy.MariaDb`

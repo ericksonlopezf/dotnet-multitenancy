@@ -1,14 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <Description>MySQL session variable and multi-tenant isolation integration for EricksonLopez.MultiTenancy. Sets connection/transaction-level session variables for tenant isolation with MySqlConnector and Dapper.</Description>
-    <PackageTags>$(CommonPackageTags);mysql;mysqlconnector;session-variables;database-isolation;dapper;sql;native-aot</PackageTags>
+    <PackageTags>$(CommonPackageTags);mysql;mysqlconnector;session-variables;database-isolation;sql;native-aot</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="MySqlConnector" />
-    <PackageReference Include="Dapper" />
   </ItemGroup>
 
   <ItemGroup>
@@ -19,4 +18,7 @@
     <InternalsVisibleTo Include="EricksonLopez.MultiTenancy.MySql.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="All" />
+  </ItemGroup>
 </Project>

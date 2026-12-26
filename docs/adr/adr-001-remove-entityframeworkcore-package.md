@@ -21,7 +21,7 @@ This package:
 The `EricksonLopez.MultiTenancy.EntityFrameworkCore` project is permanently removed from the solution, the solution file, and the repository.
 
 ### Target Frameworks & Runtime Compatibility
-Production libraries explicitly target `.NET 8.0 (LTS)` and `.NET 9.0` via `<TargetFrameworks>net8.0;net9.0</TargetFrameworks>`, with validated full compatibility for `.NET 10.0 Native AOT` compilation.
+Production libraries explicitly target pure `.NET 10.0 LTS` via `<TargetFramework>net10.0</TargetFramework>` (`netstandard2.0` for `EricksonLopez.MultiTenancy.Analyzers`), with validated full compatibility for `.NET 10.0 Native AOT` compilation.
 
 ## Why
 1. **Wrong stack:** The ecosystem uses Dapper + SQL. EF Core is not in the target.

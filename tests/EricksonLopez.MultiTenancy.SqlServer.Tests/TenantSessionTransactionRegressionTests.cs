@@ -208,6 +208,30 @@ public class TenantSessionTransactionRegressionTests
         resetCalled.Should().BeFalse();
     }
 
+    [Fact]
+    public void Dispose_WithoutSyncResetAction_ExecutesInlineOnCallingThreadWithoutTaskRun()
+    {
+        var innerTx = Substitute.For<DbTransaction>();
+        var connection = new FakeDbConnection();
+        connection.Open();
+
+        var callingThreadId = Environment.CurrentManagedThreadId;
+        int executionThreadId = -1;
+
+        var sessionTx = new TenantSessionTransaction(
+            innerTx,
+            connection,
+            _ =>
+            {
+                executionThreadId = Environment.CurrentManagedThreadId;
+                return Task.CompletedTask;
+            });
+
+        sessionTx.Dispose();
+
+        executionThreadId.Should().Be(callingThreadId);
+    }
+
     private sealed class FailingCloseDbConnection : FakeDbConnection
     {
         public override void Close() => throw new InvalidOperationException("Failed to close socket.");

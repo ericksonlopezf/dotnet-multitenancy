@@ -1,7 +1,26 @@
+# Copyright © Erickson Lopez. MIT License.
 **/.git
 **/.vs
+**/.vscode
+**/.idea
 **/bin
 **/obj
 **/StrykerOutput
+**/TestResults
 **/test-results
 **/BenchmarkDotNet.Artifacts
+**/nupkgs
+**/artifacts
+docs/
+tests/
+benchmarks/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.snk
+*.pfx
+*.p12
+*.key
+*.user

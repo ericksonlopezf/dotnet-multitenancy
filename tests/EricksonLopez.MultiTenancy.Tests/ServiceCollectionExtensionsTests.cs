@@ -11,9 +11,7 @@ public class ServiceCollectionExtensionsTests
 {
     private static readonly Guid AlphaGuid = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001");
 
-    // ─────────────────────────────────────────────────────────
     // AddMultiTenancy (Non-Generic)
-    // ─────────────────────────────────────────────────────────
 
     [Fact]
     public void AddMultiTenancy_NullServices_ThrowsArgumentNullException()
@@ -61,9 +59,7 @@ public class ServiceCollectionExtensionsTests
         context.RequiredTenant.Id.Value.Should().Be(AlphaGuid);
     }
 
-    // ─────────────────────────────────────────────────────────
     // AddMultiTenancy<TTenant> (Generic)
-    // ─────────────────────────────────────────────────────────
 
     [Fact]
     public void AddMultiTenancyGeneric_NullServices_ThrowsArgumentNullException()
@@ -151,9 +147,7 @@ public class ServiceCollectionExtensionsTests
         context.IsResolved.Should().BeFalse();
     }
 
-    // ─────────────────────────────────────────────────────────
     // AddInMemoryTenantStore<TTenant>
-    // ─────────────────────────────────────────────────────────
 
     [Fact]
     public void AddInMemoryTenantStore_NullServices_ThrowsArgumentNullException()
@@ -188,9 +182,7 @@ public class ServiceCollectionExtensionsTests
         tenantResult.Value.Name.Should().Be("Alpha");
     }
 
-    // ─────────────────────────────────────────────────────────
     // AddHttpRemoteTenantStore<TTenant>
-    // ─────────────────────────────────────────────────────────
 
     [Fact]
     public void AddHttpRemoteTenantStore_NullServices_ThrowsArgumentNullException()

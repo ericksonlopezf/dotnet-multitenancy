@@ -36,7 +36,7 @@ public interface ITenantContext
     /// </summary>
     /// <remarks>
     /// Returns <see cref="TenantResolutionSource.None"/> if no tenant is resolved.
-    /// Used for audit trails and security event logging.
+    /// Attribution metadata supports audit trails and security event logging.
     /// </remarks>
     TenantResolutionSource Source { get; }
 
@@ -47,7 +47,7 @@ public interface ITenantContext
     /// No tenant has been resolved in the current ambient execution context (<see cref="Tenant"/> is <see langword="null"/>),
     /// or the resolved tenant has an empty identifier (<see cref="TenantId.IsEmpty"/> is <see langword="true"/>).
     /// </exception>
-    /// <exception cref="TenantInactiveException">The resolved tenant exists but is inactive or suspended</exception>
+    /// <exception cref="TenantInactiveException">The resolved tenant exists but is inactive or suspended.</exception>
     [SuppressMessage("Major Code Smell", "S2372:Exceptions should not be thrown from property getters", Justification = "RequiredTenant explicitly guarantees fail-fast invariant semantics when no tenant is resolved.")]
     ITenantInfo RequiredTenant
     {
@@ -56,6 +56,11 @@ public interface ITenantContext
             if (Tenant is null)
             {
                 throw new TenantNotFoundException("No tenant has been resolved in the current ambient execution context.");
+            }
+
+            if (Tenant.Id.IsEmpty)
+            {
+                throw new TenantNotFoundException("The resolved tenant is invalid or has an empty identifier.");
             }
 
             if (!Tenant.IsActive)
@@ -71,17 +76,4 @@ public interface ITenantContext
             return Tenant;
         }
     }
-}
-
-/// <summary>
-/// Provides access to strongly-typed tenant metadata in a customized multi-tenant model.
-/// </summary>
-/// <typeparam name="TTenant">The concrete tenant metadata type.</typeparam>
-public interface ITenantContext<out TTenant> : ITenantContext
-    where TTenant : class, ITenantInfo
-{
-    /// <summary>
-    /// Gets the strongly-typed resolved tenant metadata.
-    /// </summary>
-    new TTenant? Tenant { get; }
 }

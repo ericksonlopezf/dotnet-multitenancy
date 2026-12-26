@@ -2,6 +2,7 @@
 using System;
 using System.Security.Claims;
 using System.Threading.Tasks;
+using AwesomeAssertions;
 using EricksonLopez.MultiTenancy.Authentication;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -9,7 +10,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using Xunit;
-using AwesomeAssertions;
 
 namespace EricksonLopez.MultiTenancy.Authentication.UnitTests;
 
@@ -43,7 +43,7 @@ public class TenantCookieAuthenticationEventsTests
     }
 
     [Fact]
-    public async Task ValidatePrincipal_NoActiveTenant_DoesNotRejectPrincipal()
+    public async Task ValidatePrincipal_NoActiveTenant_RejectsTenantBoundPrincipalFailClosed()
     {
         // Arrange
         var accessor = Substitute.For<ITenantContextAccessor>();
@@ -65,12 +65,11 @@ public class TenantCookieAuthenticationEventsTests
         await events.ValidatePrincipal(context);
 
         // Assert
-        context.Principal.Should().NotBeNull();
-        context.Principal!.Identity!.IsAuthenticated.Should().BeTrue();
+        context.Principal.Should().BeNull();
     }
 
     [Fact]
-    public async Task ValidatePrincipal_NullTenantContext_DoesNotRejectPrincipal()
+    public async Task ValidatePrincipal_NullTenantContext_RejectsWhenRequireClaimOrClaimPresent_AllowsOnlyUnboundWhenNotRequired()
     {
         // Arrange
         var accessor = Substitute.For<ITenantContextAccessor>();
@@ -90,8 +89,14 @@ public class TenantCookieAuthenticationEventsTests
         await events.ValidatePrincipal(context);
 
         // Assert
-        context.Principal.Should().NotBeNull();
-        context.Principal!.Identity!.IsAuthenticated.Should().BeTrue();
+        context.Principal.Should().BeNull();
+
+        // When requireTenantClaim is false AND principal carries no tenant claim, principal is not rejected
+        var unboundIdentity = new ClaimsIdentity(new[] { new Claim(ClaimTypes.Name, "Alice") }, "CookieAuth");
+        var unboundContext = CreateCookieContext(httpContext, new ClaimsPrincipal(unboundIdentity));
+        var optionalEvents = new TenantCookieAuthenticationEvents<TenantInfo>("tenant_id", requireTenantClaim: false);
+        await optionalEvents.ValidatePrincipal(unboundContext);
+        unboundContext.Principal.Should().NotBeNull();
     }
 
     [Fact]

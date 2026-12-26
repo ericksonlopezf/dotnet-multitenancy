@@ -1,0 +1,42 @@
+#nullable enable
+EricksonLopez.MultiTenancy.OpenTelemetry.ITenantTraceEnricher
+EricksonLopez.MultiTenancy.OpenTelemetry.ITenantTraceEnricher.Enrich(EricksonLopez.MultiTenancy.ITenantContext! context) -> void
+EricksonLopez.MultiTenancy.OpenTelemetry.MultiTenancyOpenTelemetryServiceCollectionExtensions
+EricksonLopez.MultiTenancy.OpenTelemetry.TenantActivityExtensions
+EricksonLopez.MultiTenancy.OpenTelemetry.TenantActivitySource
+EricksonLopez.MultiTenancy.OpenTelemetry.TenantActivitySource.Baggage
+EricksonLopez.MultiTenancy.OpenTelemetry.TenantActivitySource.Tags
+EricksonLopez.MultiTenancy.OpenTelemetry.TenantActivityTags
+EricksonLopez.MultiTenancy.OpenTelemetry.TenantMetrics
+EricksonLopez.MultiTenancy.OpenTelemetry.TenantTraceEnricher
+EricksonLopez.MultiTenancy.OpenTelemetry.TenantTraceEnricher.Enrich(EricksonLopez.MultiTenancy.ITenantContext! context) -> void
+EricksonLopez.MultiTenancy.OpenTelemetry.TenantTraceEnricher.TenantTraceEnricher() -> void
+const EricksonLopez.MultiTenancy.OpenTelemetry.TenantActivitySource.ActivitySourceName = "EricksonLopez.MultiTenancy" -> string!
+const EricksonLopez.MultiTenancy.OpenTelemetry.TenantActivitySource.Baggage.TenantId = "tenant.id" -> string!
+const EricksonLopez.MultiTenancy.OpenTelemetry.TenantActivitySource.Tags.ResolutionStrategy = "tenant.resolution_strategy" -> string!
+const EricksonLopez.MultiTenancy.OpenTelemetry.TenantActivitySource.Tags.TenantId = "tenant.id" -> string!
+const EricksonLopez.MultiTenancy.OpenTelemetry.TenantActivitySource.Tags.TenantIsActive = "tenant.is_active" -> string!
+const EricksonLopez.MultiTenancy.OpenTelemetry.TenantActivitySource.Tags.TenantName = "tenant.name" -> string!
+const EricksonLopez.MultiTenancy.OpenTelemetry.TenantActivitySource.Tags.TenantSource = "tenant.source" -> string!
+const EricksonLopez.MultiTenancy.OpenTelemetry.TenantActivityTags.BaggageTenantId = "tenant.id" -> string!
+const EricksonLopez.MultiTenancy.OpenTelemetry.TenantActivityTags.ResolutionStrategy = "tenant.resolution_strategy" -> string!
+const EricksonLopez.MultiTenancy.OpenTelemetry.TenantActivityTags.TenantId = "tenant.id" -> string!
+const EricksonLopez.MultiTenancy.OpenTelemetry.TenantActivityTags.TenantIsActive = "tenant.is_active" -> string!
+const EricksonLopez.MultiTenancy.OpenTelemetry.TenantActivityTags.TenantName = "tenant.name" -> string!
+const EricksonLopez.MultiTenancy.OpenTelemetry.TenantActivityTags.TenantSource = "tenant.source" -> string!
+const EricksonLopez.MultiTenancy.OpenTelemetry.TenantMetrics.MeterName = "EricksonLopez.MultiTenancy" -> string!
+const EricksonLopez.MultiTenancy.OpenTelemetry.TenantMetrics.MeterVersion = "3.1.0" -> string!
+static EricksonLopez.MultiTenancy.OpenTelemetry.MultiTenancyOpenTelemetryServiceCollectionExtensions.AddMultiTenancyOpenTelemetry(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static EricksonLopez.MultiTenancy.OpenTelemetry.TenantActivityExtensions.EnrichCurrentActivity(EricksonLopez.MultiTenancy.ITenantContext? tenantContext) -> void
+static EricksonLopez.MultiTenancy.OpenTelemetry.TenantActivityExtensions.EnrichWithTenant(this System.Diagnostics.Activity? activity, EricksonLopez.MultiTenancy.ITenantContext? tenantContext) -> System.Diagnostics.Activity?
+static EricksonLopez.MultiTenancy.OpenTelemetry.TenantActivityExtensions.RecordTenantResolutionFailure(this System.Diagnostics.Activity? activity, EricksonLopez.Result.Error! error, string? strategyName = null) -> System.Diagnostics.Activity?
+static EricksonLopez.MultiTenancy.OpenTelemetry.TenantActivityExtensions.SetTenantBaggage(this System.Diagnostics.Activity? activity, EricksonLopez.MultiTenancy.TenantId tenantId) -> System.Diagnostics.Activity?
+static EricksonLopez.MultiTenancy.OpenTelemetry.TenantMetrics.RecordResolutionConflict(string! firstStrategy, string! secondStrategy) -> void
+static EricksonLopez.MultiTenancy.OpenTelemetry.TenantMetrics.RecordResolutionFailure(string! strategyName, string! errorCode, double durationMs = 0) -> void
+static EricksonLopez.MultiTenancy.OpenTelemetry.TenantMetrics.RecordResolutionSuccess(string! strategyName, EricksonLopez.MultiTenancy.TenantResolutionSource source, double durationMs = 0) -> void
+static readonly EricksonLopez.MultiTenancy.OpenTelemetry.TenantActivitySource.Source -> System.Diagnostics.ActivitySource!
+static readonly EricksonLopez.MultiTenancy.OpenTelemetry.TenantMetrics.Meter -> System.Diagnostics.Metrics.Meter!
+static readonly EricksonLopez.MultiTenancy.OpenTelemetry.TenantMetrics.ResolutionConflicts -> System.Diagnostics.Metrics.Counter<long>!
+static readonly EricksonLopez.MultiTenancy.OpenTelemetry.TenantMetrics.ResolutionDuration -> System.Diagnostics.Metrics.Histogram<double>!
+static readonly EricksonLopez.MultiTenancy.OpenTelemetry.TenantMetrics.ResolutionFailures -> System.Diagnostics.Metrics.Counter<long>!
+static readonly EricksonLopez.MultiTenancy.OpenTelemetry.TenantMetrics.ResolutionTotal -> System.Diagnostics.Metrics.Counter<long>!

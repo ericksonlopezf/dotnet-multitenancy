@@ -1,12 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- Copyright © Erickson Lopez. MIT License. -->
 
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <IsAotCompatible>false</IsAotCompatible>
     <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
-    <NoWarn>$(NoWarn);CA1707;IL2026;IL3050</NoWarn>
+    <NoWarn>$(NoWarn);CA1707</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
@@ -18,13 +19,17 @@
     </PackageReference>
     <PackageReference Include="AwesomeAssertions" />
     <PackageReference Include="TngTech.ArchUnitNET.xUnit" />
-    <PackageReference Include="NetArchTest.Rules" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy.Abstractions\EricksonLopez.MultiTenancy.Abstractions.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy\EricksonLopez.MultiTenancy.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy.Analyzers\EricksonLopez.MultiTenancy.Analyzers.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy.AspNetCore\EricksonLopez.MultiTenancy.AspNetCore.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy.Authentication\EricksonLopez.MultiTenancy.Authentication.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy.Caching\EricksonLopez.MultiTenancy.Caching.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy.Configuration\EricksonLopez.MultiTenancy.Configuration.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy.Dapper\EricksonLopez.MultiTenancy.Dapper.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy.PostgreSql\EricksonLopez.MultiTenancy.PostgreSql.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy.SqlServer\EricksonLopez.MultiTenancy.SqlServer.csproj" />
@@ -32,8 +37,8 @@
     <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy.MariaDb\EricksonLopez.MultiTenancy.MariaDb.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy.Oracle\EricksonLopez.MultiTenancy.Oracle.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy.Sqlite\EricksonLopez.MultiTenancy.Sqlite.csproj" />
-    <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy.Testing\EricksonLopez.MultiTenancy.Testing.csproj" />
     <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy.OpenTelemetry\EricksonLopez.MultiTenancy.OpenTelemetry.csproj" />
+    <ProjectReference Include="..\..\src\EricksonLopez.MultiTenancy.Testing\EricksonLopez.MultiTenancy.Testing.csproj" />
   </ItemGroup>
 
 </Project>

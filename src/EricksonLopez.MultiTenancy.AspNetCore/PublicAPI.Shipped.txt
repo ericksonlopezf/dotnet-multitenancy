@@ -1,0 +1,184 @@
+#nullable enable
+EricksonLopez.MultiTenancy.AspNetCore.AllowAnonymousTenantAttribute
+EricksonLopez.MultiTenancy.AspNetCore.AllowAnonymousTenantAttribute.AllowAnonymousTenantAttribute() -> void
+EricksonLopez.MultiTenancy.AspNetCore.IAllowAnonymousTenantMetadata
+EricksonLopez.MultiTenancy.AspNetCore.IBranchScopeValidator
+EricksonLopez.MultiTenancy.AspNetCore.IBranchScopeValidator.IsBranchAuthorizedAsync(EricksonLopez.MultiTenancy.TenantId tenantId, System.Guid? companyId, System.Guid branchId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
+EricksonLopez.MultiTenancy.AspNetCore.IRequireExecutionPlaneMetadata
+EricksonLopez.MultiTenancy.AspNetCore.IRequireExecutionPlaneMetadata.AllowedPlanes.get -> System.Collections.Generic.IReadOnlyList<EricksonLopez.MultiTenancy.ExecutionPlane>!
+EricksonLopez.MultiTenancy.AspNetCore.MultiPlaneContextMiddleware
+EricksonLopez.MultiTenancy.AspNetCore.MultiPlaneContextMiddleware.InvokeAsync(Microsoft.AspNetCore.Http.HttpContext! context, EricksonLopez.MultiTenancy.IMultiPlaneContextAccessor! accessor) -> System.Threading.Tasks.Task!
+EricksonLopez.MultiTenancy.AspNetCore.MultiPlaneContextMiddleware.MultiPlaneContextMiddleware(Microsoft.AspNetCore.Http.RequestDelegate! next, Microsoft.Extensions.Logging.ILogger<EricksonLopez.MultiTenancy.AspNetCore.MultiPlaneContextMiddleware!>! logger, Microsoft.Extensions.Options.IOptions<EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions!>? options = null) -> void
+EricksonLopez.MultiTenancy.AspNetCore.MultiTenantSignalRHubFilter
+EricksonLopez.MultiTenancy.AspNetCore.MultiTenantSignalRHubFilter.InvokeMethodAsync(Microsoft.AspNetCore.SignalR.HubInvocationContext! invocationContext, System.Func<Microsoft.AspNetCore.SignalR.HubInvocationContext!, System.Threading.Tasks.ValueTask<object?>>! next) -> System.Threading.Tasks.ValueTask<object?>
+EricksonLopez.MultiTenancy.AspNetCore.MultiTenantSignalRHubFilter.MultiTenantSignalRHubFilter(Microsoft.Extensions.Options.IOptions<EricksonLopez.MultiTenancy.AspNetCore.Options.TenantResolutionMiddlewareOptions!>? options = null) -> void
+EricksonLopez.MultiTenancy.AspNetCore.MultiTenantSignalRHubFilter.OnConnectedAsync(Microsoft.AspNetCore.SignalR.HubLifetimeContext! context, System.Func<Microsoft.AspNetCore.SignalR.HubLifetimeContext!, System.Threading.Tasks.Task!>! next) -> System.Threading.Tasks.Task!
+EricksonLopez.MultiTenancy.AspNetCore.MultiTenantSignalRHubFilter.OnDisconnectedAsync(Microsoft.AspNetCore.SignalR.HubLifetimeContext! context, System.Exception? exception, System.Func<Microsoft.AspNetCore.SignalR.HubLifetimeContext!, System.Exception?, System.Threading.Tasks.Task!>! next) -> System.Threading.Tasks.Task!
+EricksonLopez.MultiTenancy.AspNetCore.Options.HostNameTenantResolutionStrategyOptions
+EricksonLopez.MultiTenancy.AspNetCore.Options.HostNameTenantResolutionStrategyOptions.BaseDomain.get -> string?
+EricksonLopez.MultiTenancy.AspNetCore.Options.HostNameTenantResolutionStrategyOptions.BaseDomain.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.HostNameTenantResolutionStrategyOptions.ExcludedSubdomains.get -> System.Collections.Generic.ISet<string!>!
+EricksonLopez.MultiTenancy.AspNetCore.Options.HostNameTenantResolutionStrategyOptions.ExtractionPattern.get -> string?
+EricksonLopez.MultiTenancy.AspNetCore.Options.HostNameTenantResolutionStrategyOptions.ExtractionPattern.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.HostNameTenantResolutionStrategyOptions.HostNameTenantResolutionStrategyOptions() -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.HostNameTenantResolutionStrategyOptions.SubdomainIndexFromRight.get -> int
+EricksonLopez.MultiTenancy.AspNetCore.Options.HostNameTenantResolutionStrategyOptions.SubdomainIndexFromRight.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions.BranchClaimType.get -> string!
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions.BranchClaimType.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions.BranchHeaderName.get -> string!
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions.BranchHeaderName.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions.CompanyClaimType.get -> string!
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions.CompanyClaimType.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions.MultiPlaneAspNetCoreOptions() -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions.PlaneClaimType.get -> string!
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions.PlaneClaimType.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions.RejectInvalidPlaneOnAuthenticatedRequests.get -> bool
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions.RejectInvalidPlaneOnAuthenticatedRequests.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions.RejectMismatchedPinnedBranchHeader.get -> bool
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions.RejectMismatchedPinnedBranchHeader.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions.RequireCompanyInM2MPlane.get -> bool
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions.RequireCompanyInM2MPlane.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions.RequireCompanyInTenantPlane.get -> bool
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions.RequireCompanyInTenantPlane.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions.ServicePrincipalClaimType.get -> string!
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions.ServicePrincipalClaimType.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions.TenantClaimType.get -> string!
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions.TenantClaimType.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions.UntrustedHeadersToStrip.get -> System.Collections.Generic.IReadOnlyList<string!>!
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions.UntrustedHeadersToStrip.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions.ValidateTenantActiveInStore.get -> bool
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions.ValidateTenantActiveInStore.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.MultiTenancyOptionsExtensions
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantOptionsCache<TOptions, TTenant>
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantOptionsCache<TOptions, TTenant>.Clear() -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantOptionsCache<TOptions, TTenant>.GetOrAdd(string? name, System.Func<TOptions!>! createOptions) -> TOptions!
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantOptionsCache<TOptions, TTenant>.TenantOptionsCache(Microsoft.AspNetCore.Http.IHttpContextAccessor! httpContextAccessor) -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantOptionsCache<TOptions, TTenant>.TenantOptionsCache(Microsoft.AspNetCore.Http.IHttpContextAccessor! httpContextAccessor, Microsoft.Extensions.Options.IOptions<EricksonLopez.MultiTenancy.AspNetCore.Options.TenantOptionsCacheOptions!>! options) -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantOptionsCache<TOptions, TTenant>.TenantOptionsCache(Microsoft.AspNetCore.Http.IHttpContextAccessor! httpContextAccessor, int maxCapacity, bool throwOnMissingTenant = false) -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantOptionsCache<TOptions, TTenant>.TryAdd(string? name, TOptions! options) -> bool
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantOptionsCache<TOptions, TTenant>.TryRemove(EricksonLopez.MultiTenancy.TenantId tenantId, string? name = null) -> bool
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantOptionsCache<TOptions, TTenant>.TryRemove(string? name) -> bool
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantOptionsCacheOptions
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantOptionsCacheOptions.MaxCapacity.get -> int
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantOptionsCacheOptions.MaxCapacity.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantOptionsCacheOptions.TenantOptionsCacheOptions() -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantOptionsCacheOptions.ThrowOnMissingTenant.get -> bool
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantOptionsCacheOptions.ThrowOnMissingTenant.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantResolutionMiddlewareOptions
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantResolutionMiddlewareOptions.AllowSuperAdminCrossTenantOverride.get -> bool
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantResolutionMiddlewareOptions.AllowSuperAdminCrossTenantOverride.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantResolutionMiddlewareOptions.FailOnStoreMiss.get -> bool
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantResolutionMiddlewareOptions.FailOnStoreMiss.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantResolutionMiddlewareOptions.IncludeStrategyDetailsInConflictResponse.get -> bool
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantResolutionMiddlewareOptions.IncludeStrategyDetailsInConflictResponse.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantResolutionMiddlewareOptions.RejectInactiveTenants.get -> bool
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantResolutionMiddlewareOptions.RejectInactiveTenants.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantResolutionMiddlewareOptions.RequireTenant.get -> bool
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantResolutionMiddlewareOptions.RequireTenant.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantResolutionMiddlewareOptions.SuperAdminRole.get -> string!
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantResolutionMiddlewareOptions.SuperAdminRole.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantResolutionMiddlewareOptions.TenantClaimType.get -> string!
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantResolutionMiddlewareOptions.TenantClaimType.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantResolutionMiddlewareOptions.TenantResolutionMiddlewareOptions() -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantResolutionMiddlewareOptions.ValidateAuthenticatedPrincipalTenantClaim.get -> bool
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantResolutionMiddlewareOptions.ValidateAuthenticatedPrincipalTenantClaim.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantResolutionMiddlewareOptions.WriteProblemDetailsOnConflict.get -> bool
+EricksonLopez.MultiTenancy.AspNetCore.Options.TenantResolutionMiddlewareOptions.WriteProblemDetailsOnConflict.set -> void
+EricksonLopez.MultiTenancy.AspNetCore.RequireExecutionPlaneAttribute
+EricksonLopez.MultiTenancy.AspNetCore.RequireExecutionPlaneAttribute.AllowedPlanes.get -> System.Collections.Generic.IReadOnlyList<EricksonLopez.MultiTenancy.ExecutionPlane>!
+EricksonLopez.MultiTenancy.AspNetCore.RequireExecutionPlaneAttribute.RequireExecutionPlaneAttribute(params EricksonLopez.MultiTenancy.ExecutionPlane[]! allowedPlanes) -> void
+EricksonLopez.MultiTenancy.AspNetCore.RequireExecutionPlaneFilter
+EricksonLopez.MultiTenancy.AspNetCore.RequireExecutionPlaneFilter.InvokeAsync(Microsoft.AspNetCore.Http.EndpointFilterInvocationContext! context, Microsoft.AspNetCore.Http.EndpointFilterDelegate! next) -> System.Threading.Tasks.ValueTask<object?>
+EricksonLopez.MultiTenancy.AspNetCore.RequireExecutionPlaneFilter.RequireExecutionPlaneFilter(params EricksonLopez.MultiTenancy.ExecutionPlane[]! allowedPlanes) -> void
+EricksonLopez.MultiTenancy.AspNetCore.Routing.TenantRouteConstraint
+EricksonLopez.MultiTenancy.AspNetCore.Routing.TenantRouteConstraint.Match(Microsoft.AspNetCore.Http.HttpContext? httpContext, Microsoft.AspNetCore.Routing.IRouter? route, string! routeKey, Microsoft.AspNetCore.Routing.RouteValueDictionary! values, Microsoft.AspNetCore.Routing.RouteDirection routeDirection) -> bool
+EricksonLopez.MultiTenancy.AspNetCore.Routing.TenantRouteConstraint.TenantRouteConstraint() -> void
+EricksonLopez.MultiTenancy.AspNetCore.SignalRTenantIsolation
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.BasePathTenantResolutionStrategy
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.BasePathTenantResolutionStrategy.BasePathTenantResolutionStrategy(Microsoft.AspNetCore.Http.IHttpContextAccessor! httpContextAccessor, System.IServiceProvider? serviceProvider = null, int segmentIndex = 0) -> void
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.BasePathTenantResolutionStrategy.ResolveTenantIdAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<EricksonLopez.Result.Result<EricksonLopez.MultiTenancy.TenantId>>
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.BasePathTenantResolutionStrategy.Source.get -> EricksonLopez.MultiTenancy.TenantResolutionSource
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.BasePathTenantResolutionStrategy.StrategyName.get -> string!
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.ClaimTenantResolutionStrategy
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.ClaimTenantResolutionStrategy.ClaimTenantResolutionStrategy(Microsoft.AspNetCore.Http.IHttpContextAccessor! httpContextAccessor, Microsoft.Extensions.Options.IOptions<EricksonLopez.MultiTenancy.AspNetCore.Options.TenantResolutionMiddlewareOptions!>? options, string? claimType = null) -> void
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.ClaimTenantResolutionStrategy.ClaimTenantResolutionStrategy(Microsoft.AspNetCore.Http.IHttpContextAccessor! httpContextAccessor, string! claimType = "tenant_id") -> void
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.ClaimTenantResolutionStrategy.ResolveTenantIdAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<EricksonLopez.Result.Result<EricksonLopez.MultiTenancy.TenantId>>
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.ClaimTenantResolutionStrategy.Source.get -> EricksonLopez.MultiTenancy.TenantResolutionSource
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.ClaimTenantResolutionStrategy.StrategyName.get -> string!
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.DelegateTenantResolutionStrategy
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.DelegateTenantResolutionStrategy.DelegateTenantResolutionStrategy(System.Func<System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<EricksonLopez.Result.Result<EricksonLopez.MultiTenancy.TenantId>>>! resolver) -> void
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.DelegateTenantResolutionStrategy.ResolveTenantIdAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<EricksonLopez.Result.Result<EricksonLopez.MultiTenancy.TenantId>>
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.DelegateTenantResolutionStrategy.StrategyName.get -> string!
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.HeaderTenantResolutionStrategy
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.HeaderTenantResolutionStrategy.HeaderTenantResolutionStrategy(Microsoft.AspNetCore.Http.IHttpContextAccessor! httpContextAccessor, string! headerName = "X-Tenant-ID") -> void
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.HeaderTenantResolutionStrategy.ResolveTenantIdAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<EricksonLopez.Result.Result<EricksonLopez.MultiTenancy.TenantId>>
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.HeaderTenantResolutionStrategy.Source.get -> EricksonLopez.MultiTenancy.TenantResolutionSource
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.HeaderTenantResolutionStrategy.StrategyName.get -> string!
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.HostNameTenantResolutionStrategy
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.HostNameTenantResolutionStrategy.HostNameTenantResolutionStrategy(Microsoft.AspNetCore.Http.IHttpContextAccessor! httpContextAccessor, System.IServiceProvider! serviceProvider, Microsoft.Extensions.Options.IOptions<EricksonLopez.MultiTenancy.AspNetCore.Options.HostNameTenantResolutionStrategyOptions!>? options = null, Microsoft.Extensions.Logging.ILogger<EricksonLopez.MultiTenancy.AspNetCore.Strategies.HostNameTenantResolutionStrategy!>? logger = null) -> void
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.HostNameTenantResolutionStrategy.ResolveTenantIdAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<EricksonLopez.Result.Result<EricksonLopez.MultiTenancy.TenantId>>
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.HostNameTenantResolutionStrategy.Source.get -> EricksonLopez.MultiTenancy.TenantResolutionSource
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.HostNameTenantResolutionStrategy.StrategyName.get -> string!
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.InternalGatewayHeaderTenantResolutionStrategy
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.InternalGatewayHeaderTenantResolutionStrategy.InternalGatewayHeaderTenantResolutionStrategy(Microsoft.AspNetCore.Http.IHttpContextAccessor! httpContextAccessor, string! expectedSharedSecret, string! headerName = "X-Tenant-ID", string! secretHeaderName = "X-Gateway-Secret") -> void
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.InternalGatewayHeaderTenantResolutionStrategy.ResolveTenantIdAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<EricksonLopez.Result.Result<EricksonLopez.MultiTenancy.TenantId>>
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.InternalGatewayHeaderTenantResolutionStrategy.Source.get -> EricksonLopez.MultiTenancy.TenantResolutionSource
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.InternalGatewayHeaderTenantResolutionStrategy.StrategyName.get -> string!
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.RouteTenantResolutionStrategy
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.RouteTenantResolutionStrategy.ResolveTenantIdAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<EricksonLopez.Result.Result<EricksonLopez.MultiTenancy.TenantId>>
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.RouteTenantResolutionStrategy.RouteTenantResolutionStrategy(Microsoft.AspNetCore.Http.IHttpContextAccessor! httpContextAccessor, string! routeParameterName = "tenantId") -> void
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.RouteTenantResolutionStrategy.Source.get -> EricksonLopez.MultiTenancy.TenantResolutionSource
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.RouteTenantResolutionStrategy.StrategyName.get -> string!
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.StaticTenantResolutionStrategy
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.StaticTenantResolutionStrategy.ResolveTenantIdAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<EricksonLopez.Result.Result<EricksonLopez.MultiTenancy.TenantId>>
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.StaticTenantResolutionStrategy.StaticTenantResolutionStrategy(EricksonLopez.MultiTenancy.TenantId tenantId) -> void
+EricksonLopez.MultiTenancy.AspNetCore.Strategies.StaticTenantResolutionStrategy.StrategyName.get -> string!
+EricksonLopez.MultiTenancy.AspNetCore.TenantResolutionConflictException
+EricksonLopez.MultiTenancy.AspNetCore.TenantResolutionConflictException.FirstStrategy.get -> string?
+EricksonLopez.MultiTenancy.AspNetCore.TenantResolutionConflictException.FirstTenantId.get -> EricksonLopez.MultiTenancy.TenantId
+EricksonLopez.MultiTenancy.AspNetCore.TenantResolutionConflictException.SecondStrategy.get -> string?
+EricksonLopez.MultiTenancy.AspNetCore.TenantResolutionConflictException.SecondTenantId.get -> EricksonLopez.MultiTenancy.TenantId
+EricksonLopez.MultiTenancy.AspNetCore.TenantResolutionConflictException.TenantResolutionConflictException(string! message) -> void
+EricksonLopez.MultiTenancy.AspNetCore.TenantResolutionConflictException.TenantResolutionConflictException(string! message, EricksonLopez.MultiTenancy.TenantId firstTenantId, string? firstStrategy, EricksonLopez.MultiTenancy.TenantId secondTenantId, string? secondStrategy) -> void
+EricksonLopez.MultiTenancy.AspNetCore.TenantResolutionConflictException.TenantResolutionConflictException(string! message, System.Exception! innerException) -> void
+EricksonLopez.MultiTenancy.AspNetCore.TenantResolutionMiddleware
+EricksonLopez.MultiTenancy.AspNetCore.TenantResolutionMiddleware.InvokeAsync(Microsoft.AspNetCore.Http.HttpContext! context, System.Collections.Generic.IEnumerable<EricksonLopez.MultiTenancy.ITenantResolutionStrategy!>! strategies, EricksonLopez.MultiTenancy.ITenantStore! tenantStore, EricksonLopez.MultiTenancy.ITenantContextAccessor! accessor) -> System.Threading.Tasks.Task!
+EricksonLopez.MultiTenancy.AspNetCore.TenantResolutionMiddleware.TenantResolutionMiddleware(Microsoft.AspNetCore.Http.RequestDelegate! next, Microsoft.Extensions.Logging.ILogger<EricksonLopez.MultiTenancy.AspNetCore.TenantResolutionMiddleware!>! logger, Microsoft.Extensions.Options.IOptions<EricksonLopez.MultiTenancy.AspNetCore.Options.TenantResolutionMiddlewareOptions!>? options = null) -> void
+EricksonLopez.MultiTenancy.AspNetCoreMultiTenancyExtensions
+EricksonLopez.MultiTenancy.RequireTenantFilter
+EricksonLopez.MultiTenancy.RequireTenantFilter.InvokeAsync(Microsoft.AspNetCore.Http.EndpointFilterInvocationContext! context, Microsoft.AspNetCore.Http.EndpointFilterDelegate! next) -> System.Threading.Tasks.ValueTask<object?>
+EricksonLopez.MultiTenancy.RequireTenantFilter.RequireTenantFilter() -> void
+static EricksonLopez.MultiTenancy.AspNetCore.Options.MultiTenancyOptionsExtensions.AddPerTenantOptions<TOptions, TTenant>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static EricksonLopez.MultiTenancy.AspNetCore.Options.MultiTenancyOptionsExtensions.AddPerTenantOptions<TOptions, TTenant>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<EricksonLopez.MultiTenancy.AspNetCore.Options.TenantOptionsCacheOptions!>! configureCache) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static EricksonLopez.MultiTenancy.AspNetCore.Options.MultiTenancyOptionsExtensions.AddPerTenantOptions<TOptions, TTenant>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<EricksonLopez.MultiTenancy.AspNetCore.Options.TenantOptionsCacheOptions!>! configureCache, System.Action<TOptions!, TTenant!>! configureOptions) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static EricksonLopez.MultiTenancy.AspNetCore.Options.MultiTenancyOptionsExtensions.AddPerTenantOptions<TOptions, TTenant>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<TOptions!, TTenant!>! configureOptions) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static EricksonLopez.MultiTenancy.AspNetCore.SignalRTenantIsolation.CompanyBranchGroup(System.Guid companyId, System.Guid branchId) -> string!
+static EricksonLopez.MultiTenancy.AspNetCore.SignalRTenantIsolation.CompanyGroup(System.Guid companyId) -> string!
+static EricksonLopez.MultiTenancy.AspNetCore.SignalRTenantIsolation.TenantCompanyBranchGroup(EricksonLopez.MultiTenancy.TenantId tenantId, System.Guid companyId, System.Guid branchId) -> string!
+static EricksonLopez.MultiTenancy.AspNetCore.SignalRTenantIsolation.TenantCompanyGroup(EricksonLopez.MultiTenancy.TenantId tenantId, System.Guid companyId) -> string!
+static EricksonLopez.MultiTenancy.AspNetCore.SignalRTenantIsolation.TenantGroup(EricksonLopez.MultiTenancy.TenantId tenantId) -> string!
+static EricksonLopez.MultiTenancy.AspNetCore.SignalRTenantIsolation.TenantUserGroup(EricksonLopez.MultiTenancy.TenantId tenantId, System.Guid userId) -> string!
+static EricksonLopez.MultiTenancy.AspNetCore.SignalRTenantIsolation.UserGroup(System.Guid userId) -> string!
+static EricksonLopez.MultiTenancy.AspNetCore.SignalRTenantIsolation.ValidateHubCallerScope(EricksonLopez.MultiTenancy.IMultiPlaneContext! context, bool requireCompany = true, System.Guid? requestedBranchId = null) -> EricksonLopez.Result.Result
+static EricksonLopez.MultiTenancy.AspNetCore.SignalRTenantIsolation.ValidateHubCallerScopeAsync(EricksonLopez.MultiTenancy.IMultiPlaneContext! context, EricksonLopez.MultiTenancy.AspNetCore.IBranchScopeValidator? branchValidator, bool requireCompany = true, System.Guid? requestedBranchId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<EricksonLopez.Result.Result>
+static EricksonLopez.MultiTenancy.AspNetCoreMultiTenancyExtensions.AddAspNetCoreMultiTenancy(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<EricksonLopez.MultiTenancy.AspNetCore.Options.TenantResolutionMiddlewareOptions!>? configureOptions = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static EricksonLopez.MultiTenancy.AspNetCoreMultiTenancyExtensions.AddBasePathStrategy(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, int segmentIndex = 0) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static EricksonLopez.MultiTenancy.AspNetCoreMultiTenancyExtensions.AddDelegateTenantStrategy(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<EricksonLopez.Result.Result<EricksonLopez.MultiTenancy.TenantId>>>! resolver) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static EricksonLopez.MultiTenancy.AspNetCoreMultiTenancyExtensions.AddHostNameTenantStrategy(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static EricksonLopez.MultiTenancy.AspNetCoreMultiTenancyExtensions.AddHostNameTenantStrategy(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<EricksonLopez.MultiTenancy.AspNetCore.Options.HostNameTenantResolutionStrategyOptions!>! configureOptions) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static EricksonLopez.MultiTenancy.AspNetCoreMultiTenancyExtensions.AddInternalHeaderTenantResolution(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static EricksonLopez.MultiTenancy.AspNetCoreMultiTenancyExtensions.AddInternalHeaderTenantResolution(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! expectedSharedSecret, string! headerName = "X-Tenant-ID", string! secretHeaderName = "X-Gateway-Secret") -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static EricksonLopez.MultiTenancy.AspNetCoreMultiTenancyExtensions.AddMultiPlaneAspNetCore(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<EricksonLopez.MultiTenancy.AspNetCore.Options.MultiPlaneAspNetCoreOptions!>? configureOptions = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static EricksonLopez.MultiTenancy.AspNetCoreMultiTenancyExtensions.AddMultiTenantSignalR(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static EricksonLopez.MultiTenancy.AspNetCoreMultiTenancyExtensions.AddRouteTenantStrategy(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! routeParameterName = "tenantId") -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static EricksonLopez.MultiTenancy.AspNetCoreMultiTenancyExtensions.AddStaticTenantStrategy(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, EricksonLopez.MultiTenancy.TenantId tenantId) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static EricksonLopez.MultiTenancy.AspNetCoreMultiTenancyExtensions.AddTenantRouteConstraint(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string! constraintName = "tenant") -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static EricksonLopez.MultiTenancy.AspNetCoreMultiTenancyExtensions.AllowAnonymousTenant(this Microsoft.AspNetCore.Builder.RouteHandlerBuilder! builder) -> Microsoft.AspNetCore.Builder.RouteHandlerBuilder!
+static EricksonLopez.MultiTenancy.AspNetCoreMultiTenancyExtensions.AllowAnonymousTenant(this Microsoft.AspNetCore.Routing.RouteGroupBuilder! builder) -> Microsoft.AspNetCore.Routing.RouteGroupBuilder!
+static EricksonLopez.MultiTenancy.AspNetCoreMultiTenancyExtensions.RequireExecutionPlane(this Microsoft.AspNetCore.Builder.RouteHandlerBuilder! builder, params EricksonLopez.MultiTenancy.ExecutionPlane[]! allowedPlanes) -> Microsoft.AspNetCore.Builder.RouteHandlerBuilder!
+static EricksonLopez.MultiTenancy.AspNetCoreMultiTenancyExtensions.RequireExecutionPlane(this Microsoft.AspNetCore.Routing.RouteGroupBuilder! builder, params EricksonLopez.MultiTenancy.ExecutionPlane[]! allowedPlanes) -> Microsoft.AspNetCore.Routing.RouteGroupBuilder!
+static EricksonLopez.MultiTenancy.AspNetCoreMultiTenancyExtensions.RequireTenant(this Microsoft.AspNetCore.Builder.RouteHandlerBuilder! builder) -> Microsoft.AspNetCore.Builder.RouteHandlerBuilder!
+static EricksonLopez.MultiTenancy.AspNetCoreMultiTenancyExtensions.RequireTenant(this Microsoft.AspNetCore.Routing.RouteGroupBuilder! builder) -> Microsoft.AspNetCore.Routing.RouteGroupBuilder!
+static EricksonLopez.MultiTenancy.AspNetCoreMultiTenancyExtensions.UseMultiPlaneContext(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!
+static EricksonLopez.MultiTenancy.AspNetCoreMultiTenancyExtensions.UseMultiTenancy(this Microsoft.AspNetCore.Builder.IApplicationBuilder! app) -> Microsoft.AspNetCore.Builder.IApplicationBuilder!

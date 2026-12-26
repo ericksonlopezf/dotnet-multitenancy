@@ -1,3 +1,4 @@
+# Copyright © Erickson Lopez. MIT License.
 name: Publish NuGet
 
 # ─── Triggers ─────────────────────────────────────────────────────────────────
@@ -22,11 +23,15 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to publish (e.g. 1.2.3 — without 'v' prefix)"
+        description: "Version to publish (e.g. 3.0.0 — without 'v' prefix)"
         required: false
         type: string
 
+permissions:
+  contents: read
+
 env:
+  CI: "true"
   DOTNET_NOLOGO: true
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
 
@@ -46,7 +51,7 @@ jobs:
       mutation_score: ${{ steps.check.outputs.mutation_score }}
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -64,7 +69,7 @@ jobs:
     needs: mutation-gate-check
     if: needs.mutation-gate-check.outputs.needs_stryker == 'true'
     permissions:
-      contents: write
+      contents: read
       statuses: write
       actions: read
     uses: ./.github/workflows/mutation-testing.yml
@@ -93,11 +98,11 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      # ─── Resolve version ──────────────────────────────────────────────────────
+      # ─── Resolve & strictly validate SemVer version ───────────────────────────
       # Priority: workflow_dispatch input → git tag → fallback to Directory.Build.props
       - name: Resolve version
         id: version
@@ -105,38 +110,60 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
           if [ -n "$INPUT_VERSION" ]; then
-            echo "VERSION=$INPUT_VERSION" >> $GITHUB_OUTPUT
-            echo "Resolved version from workflow_dispatch input: $INPUT_VERSION"
+            RESOLVED_VERSION="$INPUT_VERSION"
+            echo "Resolved version from workflow_dispatch input: $RESOLVED_VERSION"
           elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            VERSION="${GITHUB_REF_NAME#v}"
-            echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
-            echo "Resolved version from git tag: $VERSION"
+            RESOLVED_VERSION="${GITHUB_REF_NAME#v}"
+            echo "Resolved version from git tag: $RESOLVED_VERSION"
           else
-            VERSION=$(grep -oP '(?<=<VersionPrefix>)[^<]+' Directory.Build.props || echo "1.0.0")
-            echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
-            echo "Resolved version from Directory.Build.props: $VERSION"
+            RESOLVED_VERSION=$(grep -oP '(?<=<VersionPrefix>)[^<]+' Directory.Build.props || echo "3.0.0")
+            echo "Resolved version from Directory.Build.props: $RESOLVED_VERSION"
           fi
 
+          if [[ ! "$RESOLVED_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid SemVer version '$RESOLVED_VERSION'."
+            exit 1
+          fi
+
+          echo "VERSION=$RESOLVED_VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: |
+            10.0.x
 
-      # ─── Strong Name key ──────────────────────────────────────────────────────
-      - name: Restore Strong Name key
-        env:
-          SNK_KEY: ${{ secrets.SNK_KEY }}
+      - name: Verify Strong-Name Keypair (Standard 2A)
         run: |
-          if [ -n "$SNK_KEY" ]; then
-            echo "$SNK_KEY" | tr -d '\n\r ' | base64 --decode > EricksonLopez.MultiTenancy.snk
+          if [ ! -f "EricksonLopez.snk" ]; then
+            echo "::error::Missing EricksonLopez.snk in repository root."
+            exit 1
           fi
+          echo "PublicSign=false" >> "$GITHUB_ENV"
+
+      # ─── Repository Compliance & Documentation Gates ──────────────────────────
+      - name: Verify Repository Compliance & Governance
+        run: pwsh -NoProfile -File scripts/verify-compliance.ps1
+
+      - name: Verify Source Copyright Headers
+        run: pwsh -NoProfile -File scripts/verify-headers.ps1
+
+      - name: Verify Documentation File Naming
+        run: pwsh -NoProfile -File scripts/verify-doc-naming.ps1
+
+      - name: Verify Documentation Link Integrity
+        run: pwsh -NoProfile -File scripts/verify-links.ps1
+
+      - name: Verify C# Code Formatting
+        run: dotnet format whitespace --verify-no-changes
 
       - name: Restore
         run: dotnet restore EricksonLopez.MultiTenancy.slnx
 
       - name: Build (Release)
-        run: dotnet build EricksonLopez.MultiTenancy.slnx --no-restore --configuration Release
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
+        run: dotnet build EricksonLopez.MultiTenancy.slnx --no-restore --configuration Release -p:VersionPrefix="$VERSION"
 
       # ─── Full test suite before publish ──────────────────────────────────────
       - name: Run tests before publish
@@ -150,7 +177,7 @@ jobs:
             -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
 
       - name: Upload coverage to Codecov (publish gate)
-        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5.5.5
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: "**/coverage.opencover.xml"
@@ -158,34 +185,50 @@ jobs:
           flags: publish-gate
           name: codecov-publish
 
-      # ─── Pack all packages ────────────────────────────────────────────────────
+      # ─── Pack all 16 packages ─────────────────────────────────────────────────
       - name: Pack All Packages
+        env:
+          VERSION: ${{ steps.version.outputs.VERSION }}
         run: |
-          VERSION="${{ steps.version.outputs.VERSION }}"
-          PACK_ARGS="--no-build --configuration Release --output ./nupkgs -p:VersionPrefix=$VERSION -p:TreatWarningsAsErrors=true"
-          dotnet pack src/EricksonLopez.MultiTenancy.Abstractions/EricksonLopez.MultiTenancy.Abstractions.csproj $PACK_ARGS
-          dotnet pack src/EricksonLopez.MultiTenancy/EricksonLopez.MultiTenancy.csproj $PACK_ARGS
-          dotnet pack src/EricksonLopez.MultiTenancy.AspNetCore/EricksonLopez.MultiTenancy.AspNetCore.csproj $PACK_ARGS
-          dotnet pack src/EricksonLopez.MultiTenancy.Authentication/EricksonLopez.MultiTenancy.Authentication.csproj $PACK_ARGS
-          dotnet pack src/EricksonLopez.MultiTenancy.Configuration/EricksonLopez.MultiTenancy.Configuration.csproj $PACK_ARGS
-          dotnet pack src/EricksonLopez.MultiTenancy.Dapper/EricksonLopez.MultiTenancy.Dapper.csproj $PACK_ARGS
-          dotnet pack src/EricksonLopez.MultiTenancy.MariaDb/EricksonLopez.MultiTenancy.MariaDb.csproj $PACK_ARGS
-          dotnet pack src/EricksonLopez.MultiTenancy.MySql/EricksonLopez.MultiTenancy.MySql.csproj $PACK_ARGS
-          dotnet pack src/EricksonLopez.MultiTenancy.OpenTelemetry/EricksonLopez.MultiTenancy.OpenTelemetry.csproj $PACK_ARGS
-          dotnet pack src/EricksonLopez.MultiTenancy.Oracle/EricksonLopez.MultiTenancy.Oracle.csproj $PACK_ARGS
-          dotnet pack src/EricksonLopez.MultiTenancy.PostgreSql/EricksonLopez.MultiTenancy.PostgreSql.csproj $PACK_ARGS
-          dotnet pack src/EricksonLopez.MultiTenancy.Sqlite/EricksonLopez.MultiTenancy.Sqlite.csproj $PACK_ARGS
-          dotnet pack src/EricksonLopez.MultiTenancy.SqlServer/EricksonLopez.MultiTenancy.SqlServer.csproj $PACK_ARGS
-          dotnet pack src/EricksonLopez.MultiTenancy.Testing/EricksonLopez.MultiTenancy.Testing.csproj $PACK_ARGS
-          dotnet pack src/EricksonLopez.MultiTenancy.Analyzers/EricksonLopez.MultiTenancy.Analyzers.csproj $PACK_ARGS
-          echo "Packed packages:"
+          PACK_ARGS=(
+            --no-build
+            --configuration Release
+            --output ./nupkgs
+            "-p:VersionPrefix=$VERSION"
+            -p:TreatWarningsAsErrors=true
+          )
+          dotnet pack src/EricksonLopez.MultiTenancy.Abstractions/EricksonLopez.MultiTenancy.Abstractions.csproj "${PACK_ARGS[@]}"
+          dotnet pack src/EricksonLopez.MultiTenancy/EricksonLopez.MultiTenancy.csproj "${PACK_ARGS[@]}"
+          dotnet pack src/EricksonLopez.MultiTenancy.AspNetCore/EricksonLopez.MultiTenancy.AspNetCore.csproj "${PACK_ARGS[@]}"
+          dotnet pack src/EricksonLopez.MultiTenancy.Authentication/EricksonLopez.MultiTenancy.Authentication.csproj "${PACK_ARGS[@]}"
+          dotnet pack src/EricksonLopez.MultiTenancy.Caching/EricksonLopez.MultiTenancy.Caching.csproj "${PACK_ARGS[@]}"
+          dotnet pack src/EricksonLopez.MultiTenancy.Configuration/EricksonLopez.MultiTenancy.Configuration.csproj "${PACK_ARGS[@]}"
+          dotnet pack src/EricksonLopez.MultiTenancy.Dapper/EricksonLopez.MultiTenancy.Dapper.csproj "${PACK_ARGS[@]}"
+          dotnet pack src/EricksonLopez.MultiTenancy.MariaDb/EricksonLopez.MultiTenancy.MariaDb.csproj "${PACK_ARGS[@]}"
+          dotnet pack src/EricksonLopez.MultiTenancy.MySql/EricksonLopez.MultiTenancy.MySql.csproj "${PACK_ARGS[@]}"
+          dotnet pack src/EricksonLopez.MultiTenancy.OpenTelemetry/EricksonLopez.MultiTenancy.OpenTelemetry.csproj "${PACK_ARGS[@]}"
+          dotnet pack src/EricksonLopez.MultiTenancy.Oracle/EricksonLopez.MultiTenancy.Oracle.csproj "${PACK_ARGS[@]}"
+          dotnet pack src/EricksonLopez.MultiTenancy.PostgreSql/EricksonLopez.MultiTenancy.PostgreSql.csproj "${PACK_ARGS[@]}"
+          dotnet pack src/EricksonLopez.MultiTenancy.Sqlite/EricksonLopez.MultiTenancy.Sqlite.csproj "${PACK_ARGS[@]}"
+          dotnet pack src/EricksonLopez.MultiTenancy.SqlServer/EricksonLopez.MultiTenancy.SqlServer.csproj "${PACK_ARGS[@]}"
+          dotnet pack src/EricksonLopez.MultiTenancy.Testing/EricksonLopez.MultiTenancy.Testing.csproj "${PACK_ARGS[@]}"
+          dotnet pack src/EricksonLopez.MultiTenancy.Analyzers/EricksonLopez.MultiTenancy.Analyzers.csproj "${PACK_ARGS[@]}"
+
+          NUPKG_COUNT=$(find ./nupkgs -maxdepth 1 -name "*.nupkg" | wc -l | tr -d ' ')
+          echo "Packed $NUPKG_COUNT .nupkg packages:"
           ls -la ./nupkgs/
+          if [ "$NUPKG_COUNT" -ne 16 ]; then
+            echo "::error::Expected 16 .nupkg packages, found $NUPKG_COUNT."
+            exit 1
+          fi
 
       # ─── Sigstore Provenance Attestation ─────────────────────────────────────
       - name: Generate Sigstore Provenance Attestation
-        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: './nupkgs/*.nupkg'
+          subject-path: |
+            ./nupkgs/*.nupkg
+            ./nupkgs/*.snupkg
 
       # ─── NuGet.org publish via OIDC ──────────────────────────────────────────
       - name: NuGet login (OIDC)
@@ -195,16 +238,18 @@ jobs:
           user: ericksonlopezf
 
       - name: Push to NuGet.org
-        run: >
-          dotnet nuget push ./nupkgs/*.nupkg
-          --api-key ${{ steps.login.outputs.NUGET_API_KEY }}
-          --source https://api.nuget.org/v3/index.json
-          --skip-duplicate
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          dotnet nuget push "./nupkgs/*.nupkg" \
+            --api-key "$NUGET_API_KEY" \
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate
 
       # ─── GitHub Release ───────────────────────────────────────────────────────
       - name: Create GitHub Release (tag-triggered only)
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           tag_name: v${{ steps.version.outputs.VERSION }}
           name: Release ${{ steps.version.outputs.VERSION }}
@@ -218,6 +263,7 @@ jobs:
             | `EricksonLopez.MultiTenancy` | `${{ steps.version.outputs.VERSION }}` |
             | `EricksonLopez.MultiTenancy.AspNetCore` | `${{ steps.version.outputs.VERSION }}` |
             | `EricksonLopez.MultiTenancy.Authentication` | `${{ steps.version.outputs.VERSION }}` |
+            | `EricksonLopez.MultiTenancy.Caching` | `${{ steps.version.outputs.VERSION }}` |
             | `EricksonLopez.MultiTenancy.Configuration` | `${{ steps.version.outputs.VERSION }}` |
             | `EricksonLopez.MultiTenancy.Dapper` | `${{ steps.version.outputs.VERSION }}` |
             | `EricksonLopez.MultiTenancy.MariaDb` | `${{ steps.version.outputs.VERSION }}` |
@@ -233,6 +279,8 @@ jobs:
             ---
 
             For detailed changes, see [CHANGELOG.md](https://github.com/ericksonlopezf/dotnet-multitenancy/blob/${{ github.ref_name }}/CHANGELOG.md).
-          files: ./nupkgs/*.nupkg
+          files: |
+            ./nupkgs/*.nupkg
+            ./nupkgs/*.snupkg
           draft: false
           prerelease: ${{ contains(steps.version.outputs.VERSION, '-') }}

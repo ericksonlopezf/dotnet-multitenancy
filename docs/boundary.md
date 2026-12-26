@@ -1,31 +1,33 @@
 # Architectural Boundary Specification: EricksonLopez.MultiTenancy
 
-> **Note:** This file is a high-level reference document. The full architectural boundary specification, package dependency graph, and layer responsibility table are maintained in [`architecture.md`](architecture.md).
+> **Note:** This file is a concise boundary contract for `v3.0.0`. The full architectural blueprint, dependency Mermaid graph, and lifecycle sequence diagrams are maintained in [`architecture.md`](architecture.md).
 
 ## 1. Purpose & Scope
-`EricksonLopez.MultiTenancy` defines the foundational contracts, primitives, and enforcement mechanisms for multi-tenant SaaS architectures in .NET 8/9/10, guaranteeing fail-closed tenant resolution, Scoped context safety, and database-level isolation.
+
+`EricksonLopez.MultiTenancy` (`v3.0.0`) defines the foundational contracts, primitives, and defense-in-depth enforcement mechanisms across **16 production packages** targeting pure `net10.0` (`netstandard2.0` for `Analyzers`), guaranteeing fail-closed tenant resolution, 5-plane anti-contamination, 1:N holding isolation, and database-tier boundary safety.
 
 ---
 
-## 2. Layered Responsibilities
+## 2. Layered Responsibilities & Exact Project Boundaries
 
-| Layer | Package(s) | Primary Responsibilities | Allowed Dependencies | Forbidden Dependencies |
+| Layer | Package(s) | Primary Responsibilities | Allowed Project & NuGet Dependencies | Forbidden Dependencies |
 | :--- | :--- | :--- | :--- | :--- |
-| **L0: Contracts** | `EricksonLopez.MultiTenancy.Abstractions` | `TenantId`, `ITenantInfo`, `ITenantContext`, `ITenantResolver`, `ITenantScope`, `ITenantStore`, `TenantErrors` | .NET BCL, `EricksonLopez.Result` | Database SDKs, ASP.NET Core Http |
-| **L1: Core Engine** | `EricksonLopez.MultiTenancy` | `ScopedTenantContextAccessor`, `DefaultTenantScopeFactory`, `InMemoryTenantStore`, `CachedTenantStore`, `HttpRemoteTenantStore`, health checks | `Abstractions`, `Microsoft.Extensions.*` | Database drivers, Web hosting |
-| **L2: Analyzers** | `EricksonLopez.MultiTenancy.Analyzers` | Roslyn analyzers `ELMT001`, `ELMT002`, `ELMT003` for lifecycle safety | Roslyn SDK (`netstandard2.0`) | Runtime dependencies |
-| **L3: Web Hosting** | `EricksonLopez.MultiTenancy.AspNetCore`, `Authentication` | Middleware, strategies (claims, host, route, header, basepath), endpoint filters, per-tenant options/auth | `Abstractions`, `Microsoft.AspNetCore.*` | Direct database drivers |
-| **L4: Data Integration** | `EricksonLopez.MultiTenancy.Dapper` | Parameter helpers (`WithTenant`, `CreateTenantParameters`) | `Abstractions`, `Dapper` | Concrete DB drivers |
-| **L5: DB Dialects** | `PostgreSql`, `SqlServer`, `MySql`, `MariaDb`, `Oracle`, `Sqlite` | Dialect-specific session variables, `SET LOCAL`, RLS policies, connection factories | `Abstractions`, `Dapper`, Concrete DB SDK | ASP.NET Core Http |
-| **L6: Telemetry** | `EricksonLopez.MultiTenancy.OpenTelemetry` | Distributed tracing (`TenantActivitySource`), metrics (`TenantMetrics`), W3C Baggage | `Abstractions`, `OpenTelemetry.Api` | Database drivers |
-| **L7: Testing** | `EricksonLopez.MultiTenancy.Testing` | Fakes (`FakeTenantStore`, `FakeTenantResolutionStrategy`), `TenantContextBuilder`, `FakeDbInfrastructure` | `Abstractions`, `Core` | None (Test harness only) |
+| **L0: Contracts** | `EricksonLopez.MultiTenancy.Abstractions` | `TenantId`, `ITenantInfo`, `ITenantContext`, `IMultiPlaneContext`, `ExecutionPlane`, `ICompanyContext`, `IBranchContext`, `IOrganizationContext`, `ITenantScope`, `ITenantStore`, `FeatureFlag`, `TenantErrors`, `MultiPlaneErrors` | .NET BCL, `EricksonLopez.Result` | Database SDKs, ASP.NET Core, `Core` |
+| **L1: Core Engine** | `EricksonLopez.MultiTenancy` | `ScopedTenantContextAccessor`, `DefaultTenantScopeFactory`, `MultiPlaneExecutionContext`, `AmbientMultiPlaneContextAccessor`, `MultiTenantJobExecutor`, `InMemoryTenantStore`, `CachedTenantStore`, `HttpRemoteTenantStore`, health checks | `Abstractions`, `Microsoft.Extensions.*` | Database drivers, ASP.NET Core |
+| **L2: Analyzers** | `EricksonLopez.MultiTenancy.Analyzers` | Standalone Roslyn analyzers & CodeFixes `ELMT001`, `ELMT002`, `ELMT003`, `ELMT004` | `Microsoft.CodeAnalysis.CSharp` (`netstandard2.0`, 0 `ProjectReference`s) | All runtime dependencies |
+| **L3: Web & Auth** | `EricksonLopez.MultiTenancy.AspNetCore`, `EricksonLopez.MultiTenancy.Authentication` | `TenantResolutionMiddleware`, `MultiPlaneContextMiddleware`, strategies, endpoint filters, `SignalRTenantIsolation`, `TenantOptionsCache`, per-tenant auth & cookie events | `AspNetCore` -> `Abstractions` + `Core` + `Microsoft.AspNetCore.App`; `Authentication` -> `AspNetCore` | Concrete database drivers |
+| **L3: Caching & Config** | `EricksonLopez.MultiTenancy.Caching`, `EricksonLopez.MultiTenancy.Configuration` | `TenantDistributedCacheDecorator` (`IDistributedCache` key partitioning); `ConfigurationTenantStore` (`IConfiguration` catalog) | `Abstractions`, `Microsoft.Extensions.Caching.Abstractions` / `Microsoft.Extensions.Configuration` | `Core`, ASP.NET Core, DB drivers |
+| **L4: Data Parameters** | `EricksonLopez.MultiTenancy.Dapper` | Explicit parameter builders (`WithTenant`, `CreateTenantParameters`, `WithOrganization`, `CreateMultiPlaneParameters`) | `Abstractions`, `Dapper` | Concrete DB drivers |
+| **L5: DB Dialects** | `PostgreSql`, `SqlServer`, `MySql`, `MariaDb`, `Oracle`, `Sqlite` | Engine-specific `SET LOCAL`, `SESSION_CONTEXT`, VPD, MySQL/MariaDB session variables, `SqliteTenantConnectionFactory`, `PostgreSqlTenantStore` | `Abstractions`, concrete DB SDK, `Dapper` (NuGet) | `EricksonLopez.MultiTenancy.Dapper`, `Core`, ASP.NET Core |
+| **L6: Telemetry** | `EricksonLopez.MultiTenancy.OpenTelemetry` | Distributed tracing (`TenantActivitySource`), metrics (`TenantMetrics`), opt-in W3C Baggage (`SetTenantBaggage`) | `Abstractions`, `OpenTelemetry.Api` | `Core`, database drivers, ASP.NET Core |
+| **L7: Testing** | `EricksonLopez.MultiTenancy.Testing` | `FakeTenantStore`, `FakeTenantResolutionStrategy`, `TenantContextBuilder`, `MultiPlaneContextBuilder`, `TestTenantContext`, `TestMultiPlaneContext`, `FakeDbConnection` | `Abstractions`, .NET BCL | `Core`, ASP.NET Core, concrete DB drivers |
 
 ---
 
 ## 3. Core Architectural Invariants
 
-1. **Write-Once Scoped Accessor:** `ITenantContextAccessor` is Scoped to the request/job lifetime. Re-assignment within an active scope throws `InvalidOperationException`.
-2. **Claims-First Precedence:** Authenticated JWT claims always override client-controlled HTTP headers. Any conflict aborts the request immediately (fail-closed, ADR-008).
-3. **Transaction-Scoped Database Isolation:** In connection pooled environments, database tenant context must use `SET LOCAL` within a transaction to guarantee zero state leakage across recycled connections (ADR-009).
-4. **Explicit SQL Parameterization:** Queries must explicitly include `WHERE tenant_id = @TenantId`. Implicit SQL rewriting is strictly rejected (ADR-007).
-5. **Native AOT & Trimming Support:** All public APIs and stores are verified for Native AOT without runtime reflection or dynamic code generation.
+1. **Write-Once Scoped & Deterministic Lexical Lifecycles:** `ITenantContextAccessor` (`ScopedTenantContextAccessor`) is write-once per DI scope; lexical background/multi-plane scopes restore state deterministically on `Dispose` / `DisposeAsync` (`ADR-002`, `REJECT-007`).
+2. **Claims-First Precedence & Fail-Closed Conflict Detection:** Authenticated claims supersede untrusted headers/routes. Disagreeing strategies fail closed with `TenantResolutionConflictException` or `HTTP 409 Conflict` (`ADR-003`, `ADR-008`).
+3. **Transaction & Wrapper-Bounded Database Isolation:** Database session context uses engine-native `SET LOCAL` (PostgreSQL) or fail-closed `DbTransaction` wrappers (`SqlServer`, `Oracle`, `MySQL`, `MariaDB`, `SQLite`) that clear state on disposal and sever tainted sockets on reset failure (`ADR-009`).
+4. **Explicit SQL Parameterization & Compile-Time Verification:** Queries explicitly parameterize tenant boundaries (`WHERE tenant_id = @TenantId`), verified by Roslyn rules `ELMT001`–`ELMT004` (`ADR-007`).
+5. **Honest Native AOT & Trimming Contracts (`ADR-011`):** 13 of 15 runtime packages enforce `<IsAotCompatible>true</IsAotCompatible>`; `SqlServer` and `Oracle` explicitly declare `<IsAotCompatible>false</IsAotCompatible>` due to upstream driver reflection.

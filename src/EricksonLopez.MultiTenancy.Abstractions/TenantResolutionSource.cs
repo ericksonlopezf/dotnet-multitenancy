@@ -6,7 +6,7 @@ namespace EricksonLopez.MultiTenancy;
 /// Specifies the mechanism through which the tenant was resolved in the current execution context.
 /// </summary>
 /// <remarks>
-/// Used for audit trails, security event logging, and conflict detection.
+/// Provides attribution metadata for audit trails, security event logging, and resolution conflict detection.
 /// </remarks>
 public enum TenantResolutionSource
 {

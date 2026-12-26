@@ -16,6 +16,9 @@ public class TenantStoreBenchmarks
     private TenantId _nonExistingTenantId;
     private string _existingIdentifier = null!;
 
+    /// <summary>
+    /// Populates the in-memory tenant store with test tenant records.
+    /// </summary>
     [GlobalSetup]
     public void Setup()
     {

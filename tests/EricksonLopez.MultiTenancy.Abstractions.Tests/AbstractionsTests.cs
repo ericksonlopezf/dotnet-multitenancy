@@ -1,5 +1,6 @@
 // Copyright © Erickson Lopez. MIT License.
 using System;
+using System.Threading.Tasks;
 using AwesomeAssertions;
 using Xunit;
 

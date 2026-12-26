@@ -1,4 +1,4 @@
-# Copyright © Erickson Lopez. MIT License.
+# Copyright (c) Erickson Lopez. MIT License.
 $targetHeader = "// Copyright " + [char]0x00A9 + " Erickson Lopez. MIT License."
 $violations = @()
 $checkedCount = 0
@@ -25,6 +25,6 @@ if ($violations.Count -gt 0) {
     }
     exit 1
 } else {
-    Write-Host "✅ All $checkedCount source files contain the exact copyright header." -ForegroundColor Green
+    Write-Host "[OK] All $checkedCount source files contain the exact copyright header." -ForegroundColor Green
     exit 0
 }

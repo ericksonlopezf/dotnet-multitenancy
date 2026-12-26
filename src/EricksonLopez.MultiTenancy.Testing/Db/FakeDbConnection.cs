@@ -53,6 +53,14 @@ public class FakeDbConnection : DbConnection
     public string ClientId { get; set; } = string.Empty;
 
     /// <summary>
+    /// Gets or sets a value indicating whether created commands are appended to <see cref="Commands"/>.
+    /// </summary>
+    /// <value>
+    /// <see langword="true"/> to record created commands in <see cref="Commands"/>; otherwise, <see langword="false"/>. The default value is <see langword="true"/>; disable in tight microbenchmarks to prevent unbounded list growth.
+    /// </value>
+    public bool RecordCommands { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets an optional factory to produce custom <see cref="DbDataReader"/> instances for commands.
     /// </summary>
     public Func<FakeDbCommand, DbDataReader>? DataReaderFactory { get; set; }
@@ -99,7 +107,22 @@ public class FakeDbConnection : DbConnection
         {
             cmd.DataReaderFactory = DataReaderFactory;
         }
-        Commands.Add(cmd);
+        if (RecordCommands)
+        {
+            Commands.Add(cmd);
+        }
+
         return cmd;
+    }
+
+    /// <inheritdoc />
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _state = ConnectionState.Closed;
+        }
+
+        base.Dispose(disposing);
     }
 }

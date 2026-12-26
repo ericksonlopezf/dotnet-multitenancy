@@ -1,0 +1,2 @@
+#nullable enable
+static EricksonLopez.MultiTenancy.Sqlite.SqliteTenantExtensions.UnwrapTenantTransaction(this System.Data.Common.DbTransaction! transaction) -> System.Data.Common.DbTransaction!

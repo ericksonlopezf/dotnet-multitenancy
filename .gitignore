@@ -1,3 +1,4 @@
+# Copyright © Erickson Lopez. MIT License.
 # =============================================================================
 # .NET & C# Build Outputs
 # =============================================================================
@@ -31,8 +32,9 @@ project.assets.json
 *.pfx
 *.p12
 *.key
-!public.snk
+!EricksonLopez.snk
 !*.pub
+.agents/
 
 # =============================================================================
 # Testing, Code Coverage & Stryker Mutation
@@ -114,7 +116,6 @@ secrets.json
 # Documentation & Analysis Artifacts
 # =============================================================================
 docs/*.html
-docs/analysis/raw-audit-*
 docs/analysis/*.json
 docs/analysis/*.txt
 
@@ -141,10 +142,22 @@ $RECYCLE.BIN/
 .directory
 
 # =============================================================================
-# Temporary, Crash & Backup Files
+# Temporary, Crash, Local SQLite & Backup Files
 # =============================================================================
 *.bak
 *.tmp
 *.dmp
 *.crash
 *.orig
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+!src/EricksonLopez.MultiTenancy.Sqlite/
+!src/EricksonLopez.MultiTenancy.Sqlite/*.cs
+!src/EricksonLopez.MultiTenancy.Sqlite/*.csproj
+!src/EricksonLopez.MultiTenancy.Sqlite/*.txt
+!tests/EricksonLopez.MultiTenancy.Sqlite.Tests/
+!tests/EricksonLopez.MultiTenancy.Sqlite.Tests/*.cs
+!tests/EricksonLopez.MultiTenancy.Sqlite.Tests/*.csproj

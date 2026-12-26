@@ -10,7 +10,7 @@ Before opening an issue, please check the comprehensive documentation suite:
 
 - **[Quick Start](docs/quick-start.md):** 5-minute setup and integration tutorial.
 - **[Architecture Guide](docs/architecture.md):** Complete 4-layer defense-in-depth model and design decisions.
-- **[Cookbook](docs/cookbook.md):** 20 production-ready engineering recipes.
+- **[Cookbook](docs/cookbook.md):** 25 production-ready engineering recipes.
 - **[API Reference](docs/api-reference.md):** Complete reference of all types and extension methods.
 - **[Troubleshooting Guide](docs/troubleshooting.md):** Solutions for common configuration and resolution issues.
 - **[Database Dialects](docs/dialects.md):** Configuration guides for PostgreSQL, SQL Server, MySQL, MariaDB, Oracle, and SQLite.

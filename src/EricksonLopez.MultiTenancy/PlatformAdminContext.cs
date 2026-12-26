@@ -18,9 +18,17 @@ public sealed class PlatformAdminContext : IPlatformAdminContext
     /// Initializes a new instance of the <see cref="PlatformAdminContext"/> class.
     /// </summary>
     /// <param name="isPlatformAdmin">Indicates whether the administrative bypass is active.</param>
-    /// <param name="auditReason">The mandatory or optional audit trail reason for this cross-tenant execution.</param>
+    /// <param name="auditReason">The mandatory audit trail reason when <paramref name="isPlatformAdmin"/> is <see langword="true"/>.</param>
+    /// <exception cref="ArgumentException"><paramref name="isPlatformAdmin"/> is <see langword="true"/> and <paramref name="auditReason"/> is <see langword="null"/>, empty, or whitespace.</exception>
     public PlatformAdminContext(bool isPlatformAdmin = true, string? auditReason = null)
     {
+        if (isPlatformAdmin && string.IsNullOrWhiteSpace(auditReason))
+        {
+            throw new ArgumentException(
+                "An explicit non-empty audit reason is required when activating platform administrator privileges.",
+                nameof(auditReason));
+        }
+
         IsPlatformAdmin = isPlatformAdmin;
         AuditReason = auditReason;
     }

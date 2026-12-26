@@ -3,6 +3,7 @@ using System;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -13,6 +14,12 @@ namespace EricksonLopez.MultiTenancy.Analyzers;
 /// <summary>
 /// Detects Dapper database queries executed in tenant-aware contexts without explicit tenant parameterization.
 /// </summary>
+/// <remarks>
+/// Emits diagnostic <c>ELMT003</c> when a Dapper method (<c>Query*</c>, <c>Execute*</c>) is invoked on a database
+/// connection inside a tenant-aware type or method without passing a recognized tenant parameter or helper
+/// (<c>WithTenant</c>, <c>CreateTenantParameters</c>, <c>WithMultiPlaneContext</c>, <c>WithCompany</c>).
+/// Custom parameter names can be configured via <see cref="TenantParameterNamesConfigKey"/>.
+/// </remarks>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class DapperWithoutTenantAnalyzer : DiagnosticAnalyzer
 {
@@ -20,6 +27,8 @@ public sealed class DapperWithoutTenantAnalyzer : DiagnosticAnalyzer
     /// Defines the diagnostic identifier for ELMT003.
     /// </summary>
     public const string DiagnosticId = "ELMT003";
+
+    private const string _helpUri = "https://github.com/ericksonlopezf/dotnet-multitenancy/blob/main/docs/rules/elmt003.md";
 
     private static readonly LocalizableString _title = "Dapper query executed without tenant parameter in tenant-aware context";
     private static readonly LocalizableString _messageFormat = "Dapper invocation '{0}' in tenant-aware context '{1}' does not provide tenant parameters via WithTenant() or CreateTenantParameters()";
@@ -33,7 +42,8 @@ public sealed class DapperWithoutTenantAnalyzer : DiagnosticAnalyzer
         _category,
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
-        description: _description);
+        description: _description,
+        helpLinkUri: _helpUri);
 
     private static readonly ImmutableHashSet<string> _dapperMethodNames = ImmutableHashSet.Create(
         StringComparer.Ordinal,
@@ -41,11 +51,39 @@ public sealed class DapperWithoutTenantAnalyzer : DiagnosticAnalyzer
         "QueryFirst", "QueryFirstAsync",
         "QueryFirstOrDefault", "QueryFirstOrDefaultAsync",
         "QuerySingle", "QuerySingleAsync",
+        "QuerySingleOrDefault", "QuerySingleOrDefaultAsync",
         "QueryMultiple", "QueryMultipleAsync",
+        "QueryUnbufferedAsync",
         "Execute", "ExecuteAsync",
         "ExecuteScalar", "ExecuteScalarAsync",
         "ExecuteReader", "ExecuteReaderAsync"
     );
+
+    private static readonly ImmutableHashSet<string> _tenantTypeNames = ImmutableHashSet.Create(
+        StringComparer.Ordinal,
+        "ITenantContext",
+        "TenantContext",
+        "ITenantContextAccessor",
+        "ScopedTenantContextAccessor",
+        "IMultiPlaneContext",
+        "MultiPlaneExecutionContext",
+        "IMultiPlaneContextAccessor",
+        "IOrganizationContext",
+        "ICompanyContext",
+        "IBranchContext",
+        "ITenantInfo",
+        "TenantInfo",
+        "TenantId");
+
+    private static readonly ImmutableArray<string> _tenantHelperMethods = ImmutableArray.Create(
+        "WithTenant",
+        "CreateTenantParameters",
+        "WithOrganization",
+        "WithMultiPlaneContext",
+        "CreateMultiPlaneParameters",
+        "WithRequiredCompany",
+        "CreateCompanyParameters",
+        "WithCompany");
 
     /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(_rule);
@@ -53,6 +91,11 @@ public sealed class DapperWithoutTenantAnalyzer : DiagnosticAnalyzer
     /// <inheritdoc />
     public override void Initialize(AnalysisContext context)
     {
+        if (context is null)
+        {
+            throw new ArgumentNullException(nameof(context));
+        }
+
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
 
@@ -81,14 +124,15 @@ public sealed class DapperWithoutTenantAnalyzer : DiagnosticAnalyzer
         }
 
         // Verify if the enclosing scope (method or class) is tenant-aware
-        var enclosingType = context.ContainingSymbol!.ContainingType;
+        var enclosingType = context.ContainingSymbol?.ContainingType;
         if (enclosingType is null || (!IsTypeTenantAware(enclosingType) && !IsMethodTenantAware(invocation, context)))
         {
             return;
         }
 
         // Check the arguments passed to the Dapper method
-        if (!HasTenantParameter(invocation))
+        var tenantParameterNames = GetTenantParameterNames(context);
+        if (!HasTenantParameter(invocation, memberAccess, tenantParameterNames, context.SemanticModel, context.CancellationToken))
         {
             var diagnostic = Diagnostic.Create(
                 _rule,
@@ -102,16 +146,28 @@ public sealed class DapperWithoutTenantAnalyzer : DiagnosticAnalyzer
 
     private static bool IsDatabaseConnectionOrDapperCall(MemberAccessExpressionSyntax memberAccess, SyntaxNodeAnalysisContext context)
     {
+        var symbolInfo = context.SemanticModel.GetSymbolInfo(memberAccess.Expression, context.CancellationToken);
+        if (symbolInfo.Symbol is INamespaceSymbol)
+        {
+            return false;
+        }
+
+        if (symbolInfo.Symbol is INamedTypeSymbol namedReceiver &&
+            (string.Equals(namedReceiver.Name, "SqlMapper", StringComparison.Ordinal) ||
+             ContainsIgnoreCase(namedReceiver.ToDisplayString(), "Dapper")))
+        {
+            return true;
+        }
+
         var typeInfo = context.SemanticModel.GetTypeInfo(memberAccess.Expression, context.CancellationToken).Type;
         if (typeInfo is not null && IsDatabaseConnectionType(typeInfo))
         {
             return true;
         }
 
-        var exprText = memberAccess.Expression.ToString().ToLowerInvariant();
-        return exprText.Contains("conn") || exprText.Contains("db");
+        var exprText = memberAccess.Expression.ToString();
+        return ContainsIgnoreCase(exprText, "conn") || ContainsIgnoreCase(exprText, "db");
     }
-
 
     private static bool IsDatabaseConnectionType(ITypeSymbol type)
     {
@@ -131,7 +187,7 @@ public sealed class DapperWithoutTenantAnalyzer : DiagnosticAnalyzer
             }
 
             // Stryker disable once equality, string, logical : Subsumed interface match
-            if (current.AllInterfaces.Any(i =>
+            if (current.AllInterfaces.Any(static i =>
                 i.ToDisplayString() == "System.Data.IDbConnection" ||
                 ContainsIgnoreCase(i.ToDisplayString(), "DbConnection")))
             {
@@ -144,11 +200,9 @@ public sealed class DapperWithoutTenantAnalyzer : DiagnosticAnalyzer
         return false;
     }
 
-
     [SuppressMessage("Major Code Smell", "S3776:Cognitive Complexity of methods should not be too high", Justification = "Roslyn member examination requires checking fields, properties, and constructors.")]
     private static bool IsTypeTenantAware(INamedTypeSymbol namedType)
     {
-        // Check fields and properties for ITenantContext, ITenantInfo, etc.
         foreach (var member in namedType.GetMembers())
         {
             if (member is IFieldSymbol field && IsTenantType(field.Type))
@@ -161,7 +215,7 @@ public sealed class DapperWithoutTenantAnalyzer : DiagnosticAnalyzer
                 return true;
             }
 
-            if (member is IMethodSymbol method && method.MethodKind == MethodKind.Constructor && method.Parameters.Any(p => IsTenantType(p.Type)))
+            if (member is IMethodSymbol method && method.MethodKind == MethodKind.Constructor && method.Parameters.Any(static p => IsTenantType(p.Type)))
             {
                 return true;
             }
@@ -173,49 +227,251 @@ public sealed class DapperWithoutTenantAnalyzer : DiagnosticAnalyzer
     private static bool IsMethodTenantAware(InvocationExpressionSyntax invocation, SyntaxNodeAnalysisContext context)
     {
         var methodDecl = invocation.Ancestors().OfType<BaseMethodDeclarationSyntax>().FirstOrDefault();
-        if (methodDecl is null)
+        if (methodDecl is not null)
         {
-            return false;
+            foreach (var param in methodDecl.ParameterList.Parameters)
+            {
+                if (param.Type is null)
+                {
+                    continue;
+                }
+
+                var type = context.SemanticModel.GetTypeInfo(param.Type, context.CancellationToken).Type;
+                if (type is not null && IsTenantType(type))
+                {
+                    return true;
+                }
+            }
         }
 
-        foreach (var param in methodDecl.ParameterList.Parameters)
+        var localFunc = invocation.Ancestors().OfType<LocalFunctionStatementSyntax>().FirstOrDefault();
+        if (localFunc is not null)
         {
-            var type = context.SemanticModel.GetTypeInfo(param.Type!, context.CancellationToken).Type;
-            if (type is not null && IsTenantType(type))
+            foreach (var param in localFunc.ParameterList.Parameters)
             {
-                return true;
+                if (param.Type is null)
+                {
+                    continue;
+                }
+
+                var type = context.SemanticModel.GetTypeInfo(param.Type, context.CancellationToken).Type;
+                if (type is not null && IsTenantType(type))
+                {
+                    return true;
+                }
             }
         }
 
         return false;
     }
 
-    private static bool IsTenantType(ITypeSymbol type)
+    internal static bool IsTenantType(ITypeSymbol type)
     {
-        var name = type.ToDisplayString();
-        return ContainsIgnoreCase(name, "ITenantContext") ||
-               ContainsIgnoreCase(name, "ITenantInfo") ||
-               ContainsIgnoreCase(name, "TenantInfo") ||
-               ContainsIgnoreCase(name, "TenantId");
+        if (type.TypeKind == TypeKind.Error)
+        {
+            return _tenantTypeNames.Contains(type.Name);
+        }
+
+        if (_tenantTypeNames.Contains(type.OriginalDefinition.Name))
+        {
+            return true;
+        }
+
+        foreach (var iface in type.AllInterfaces)
+        {
+            if (_tenantTypeNames.Contains(iface.OriginalDefinition.Name))
+            {
+                return true;
+            }
+        }
+
+        var baseType = type.BaseType;
+        while (baseType is not null)
+        {
+            if (_tenantTypeNames.Contains(baseType.OriginalDefinition.Name))
+            {
+                return true;
+            }
+
+            baseType = baseType.BaseType;
+        }
+
+        return false;
     }
 
-    private const string _tenantIdIdentifier = "TenantId";
+    /// <summary>
+    /// Option key in .editorconfig for declaring custom tenant parameter discriminator names.
+    /// </summary>
+    public const string TenantParameterNamesConfigKey = "dotnet_diagnostic.ELMT003.tenant_parameter_names";
 
-    [SuppressMessage("Major Code Smell", "S3776:Cognitive Complexity of methods should not be too high", Justification = "Roslyn AST parameter and syntax inspection requires checking multiple syntax forms.")]
-    private static bool HasTenantParameter(InvocationExpressionSyntax invocation)
+    private static readonly ImmutableHashSet<string> _defaultTenantParameterNames = ImmutableHashSet.Create(
+        StringComparer.OrdinalIgnoreCase,
+        "TenantId",
+        "tenant_id",
+        "TenantIdentifier",
+        "tenant_identifier",
+        "Tenant",
+        "CompanyId",
+        "company_id"
+    );
+
+    private static readonly char[] _configSeparators = { ',', ';' };
+
+    private static ImmutableHashSet<string> GetTenantParameterNames(SyntaxNodeAnalysisContext context)
+    {
+        try
+        {
+            var configOptions = context.Options.AnalyzerConfigOptionsProvider.GetOptions(context.Node.SyntaxTree);
+            if (configOptions.TryGetValue(TenantParameterNamesConfigKey, out var configuredNames) ||
+                configOptions.TryGetValue("dotnet_diagnostic.elmt003.tenant_parameter_names", out configuredNames) ||
+                configOptions.TryGetValue("elmt003.tenant_parameter_names", out configuredNames))
+            {
+                if (!string.IsNullOrWhiteSpace(configuredNames))
+                {
+                    var builder = ImmutableHashSet.CreateBuilder(StringComparer.OrdinalIgnoreCase);
+                    builder.UnionWith(_defaultTenantParameterNames);
+
+                    var parts = configuredNames.Split(_configSeparators, StringSplitOptions.RemoveEmptyEntries);
+                    foreach (var part in parts)
+                    {
+                        var trimmed = part.Trim();
+                        if (!string.IsNullOrEmpty(trimmed))
+                        {
+                            builder.Add(trimmed);
+                        }
+                    }
+
+                    return builder.ToImmutable();
+                }
+            }
+        }
+        catch
+        {
+            // Defensive fallback to defaults on config read failure
+        }
+
+        return _defaultTenantParameterNames;
+    }
+
+    internal static ArgumentSyntax? ResolveParameterArgument(
+        InvocationExpressionSyntax invocation,
+        MemberAccessExpressionSyntax memberAccess,
+        SemanticModel? semanticModel,
+        CancellationToken cancellationToken,
+        out int resolvedParamPosition,
+        out bool isStaticSqlMapperCall)
     {
         var arguments = invocation.ArgumentList.Arguments;
+        isStaticSqlMapperCall = IsStaticSqlMapperCall(memberAccess, semanticModel, cancellationToken);
+        resolvedParamPosition = isStaticSqlMapperCall ? 2 : 1;
 
-        // Look for named 'param:' / 'parameters:' argument, or positional 2nd argument (index 1)
-        ArgumentSyntax? paramArg = arguments.FirstOrDefault(a =>
+        var namedParam = arguments.FirstOrDefault(static a =>
             a.NameColon is not null &&
             (string.Equals(a.NameColon.Name.Identifier.ValueText, "param", StringComparison.OrdinalIgnoreCase) ||
              string.Equals(a.NameColon.Name.Identifier.ValueText, "parameters", StringComparison.OrdinalIgnoreCase)));
 
-        if (paramArg is null && arguments.Count > 1 && arguments[1].NameColon is null)
+        if (namedParam is not null)
         {
-            paramArg = arguments[1];
+            return namedParam;
         }
+
+        if (semanticModel is not null)
+        {
+            var resolvedMethod = semanticModel.GetSymbolInfo(invocation, cancellationToken).Symbol as IMethodSymbol;
+            if (resolvedMethod is not null)
+            {
+                for (int i = 0; i < resolvedMethod.Parameters.Length; i++)
+                {
+                    var pName = resolvedMethod.Parameters[i].Name;
+                    if (string.Equals(pName, "param", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(pName, "parameters", StringComparison.OrdinalIgnoreCase))
+                    {
+                        resolvedParamPosition = i;
+                        if (arguments.Count > i && arguments[i].NameColon is null)
+                        {
+                            return arguments[i];
+                        }
+
+                        return null;
+                    }
+
+                    if (string.Equals(resolvedMethod.Parameters[i].Type.Name, "CommandDefinition", StringComparison.Ordinal))
+                    {
+                        if (arguments.Count > i && arguments[i].Expression is BaseObjectCreationExpressionSyntax cmdCreation &&
+                            cmdCreation.ArgumentList is not null)
+                        {
+                            return ExtractCommandDefinitionParameterArg(cmdCreation.ArgumentList.Arguments);
+                        }
+
+                        return null;
+                    }
+                }
+            }
+        }
+
+        if (arguments.Count > resolvedParamPosition && arguments[resolvedParamPosition].NameColon is null)
+        {
+            return arguments[resolvedParamPosition];
+        }
+
+        return null;
+    }
+
+    private static ArgumentSyntax? ExtractCommandDefinitionParameterArg(SeparatedSyntaxList<ArgumentSyntax> cmdArgs)
+    {
+        var named = cmdArgs.FirstOrDefault(static a =>
+            a.NameColon is not null &&
+            (string.Equals(a.NameColon.Name.Identifier.ValueText, "parameters", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(a.NameColon.Name.Identifier.ValueText, "param", StringComparison.OrdinalIgnoreCase)));
+
+        if (named is not null)
+        {
+            return named;
+        }
+
+        if (cmdArgs.Count > 1 && cmdArgs[1].NameColon is null)
+        {
+            return cmdArgs[1];
+        }
+
+        return null;
+    }
+
+    private static bool IsStaticSqlMapperCall(
+        MemberAccessExpressionSyntax memberAccess,
+        SemanticModel? semanticModel,
+        CancellationToken cancellationToken)
+    {
+        if (semanticModel is not null)
+        {
+            var receiverSymbol = semanticModel.GetSymbolInfo(memberAccess.Expression, cancellationToken).Symbol;
+            if (receiverSymbol is INamedTypeSymbol namedType &&
+                (string.Equals(namedType.Name, "SqlMapper", StringComparison.Ordinal) || namedType.IsStatic))
+            {
+                return true;
+            }
+        }
+
+        var receiverText = memberAccess.Expression.ToString();
+        return string.Equals(receiverText, "SqlMapper", StringComparison.Ordinal) ||
+               receiverText.EndsWith(".SqlMapper", StringComparison.Ordinal);
+    }
+
+    [SuppressMessage("Major Code Smell", "S3776:Cognitive Complexity of methods should not be too high", Justification = "Roslyn AST parameter and syntax inspection requires checking multiple syntax forms.")]
+    private static bool HasTenantParameter(
+        InvocationExpressionSyntax invocation,
+        MemberAccessExpressionSyntax memberAccess,
+        ImmutableHashSet<string> tenantNames,
+        SemanticModel semanticModel,
+        CancellationToken cancellationToken)
+    {
+        var paramArg = ResolveParameterArgument(
+            invocation,
+            memberAccess,
+            semanticModel,
+            cancellationToken,
+            out _,
+            out _);
 
         if (paramArg is null)
         {
@@ -224,13 +480,11 @@ public sealed class DapperWithoutTenantAnalyzer : DiagnosticAnalyzer
 
         var paramExpr = paramArg.Expression;
 
-        // Null literal
         if (paramExpr is LiteralExpressionSyntax literal && literal.IsKind(SyntaxKind.NullLiteralExpression))
         {
             return false;
         }
 
-        // Check if argument is an anonymous object creation expression new { ... }
         if (paramExpr is AnonymousObjectCreationExpressionSyntax anon)
         {
             foreach (var init in anon.Initializers)
@@ -238,29 +492,37 @@ public sealed class DapperWithoutTenantAnalyzer : DiagnosticAnalyzer
                 if (init.NameEquals is not null)
                 {
                     var name = init.NameEquals.Name.Identifier.ValueText;
-                    if (string.Equals(name, _tenantIdIdentifier, StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(name, "tenant_id", StringComparison.OrdinalIgnoreCase))
+                    if (tenantNames.Contains(name))
                     {
                         return true;
                     }
                 }
 
-                if (ContainsIgnoreCase(init.Expression.ToString(), _tenantIdIdentifier) ||
-                    ContainsIgnoreCase(init.Expression.ToString(), "TenantContext"))
+                // Do not treat unrelated string literals like new { Tag = "tenant-signup" } as tenant discriminators.
+                if (init.Expression is LiteralExpressionSyntax)
+                {
+                    continue;
+                }
+
+                var initText = init.Expression.ToString();
+                if (tenantNames.Any(t => ContainsIgnoreCase(initText, t)) ||
+                    ContainsIgnoreCase(initText, "TenantContext") ||
+                    ContainsIgnoreCase(initText, "MultiPlaneContext") ||
+                    ContainsIgnoreCase(initText, "OrganizationContext") ||
+                    ContainsIgnoreCase(initText, "CompanyContext"))
                 {
                     return true;
                 }
             }
+
             return false;
         }
 
-        // Check if argument is a variable identifier
         if (paramExpr is IdentifierNameSyntax identifier)
         {
             var varName = identifier.Identifier.ValueText;
             // Stryker disable once string : Snake case identifier match
-            if (string.Equals(varName, _tenantIdIdentifier, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(varName, "tenant_id", StringComparison.OrdinalIgnoreCase))
+            if (tenantNames.Contains(varName))
             {
                 return true;
             }
@@ -278,10 +540,8 @@ public sealed class DapperWithoutTenantAnalyzer : DiagnosticAnalyzer
                     if (decl.Initializer?.Value is { } initExpr)
                     {
                         var initText = initExpr.ToString();
-                        if (ContainsIgnoreCase(initText, "CreateTenantParameters") ||
-                            ContainsIgnoreCase(initText, "WithTenant") ||
-                            ContainsIgnoreCase(initText, _tenantIdIdentifier) ||
-                            ContainsIgnoreCase(initText, "tenant_id"))
+                        if (ContainsTenantHelperCall(initText) ||
+                            tenantNames.Any(t => ContainsIgnoreCase(initText, t)))
                         {
                             return true;
                         }
@@ -296,16 +556,14 @@ public sealed class DapperWithoutTenantAnalyzer : DiagnosticAnalyzer
                 {
                     var rightText = assign.Right.ToString();
                     // Stryker disable once string, logical : Assignment text heuristic
-                    if (ContainsIgnoreCase(rightText, "CreateTenantParameters") ||
-                        ContainsIgnoreCase(rightText, "WithTenant") ||
-                        ContainsIgnoreCase(rightText, _tenantIdIdentifier) ||
-                        ContainsIgnoreCase(rightText, "tenant_id"))
+                    if (ContainsTenantHelperCall(rightText) ||
+                        tenantNames.Any(t => ContainsIgnoreCase(rightText, t)))
                     {
                         return true;
                     }
                 }
 
-                // 3. Check methods configuring the variable: x.WithTenant(...) or x.Add("TenantId", ...)
+                // 3. Check methods configuring the variable: x.WithTenant(...), x.WithMultiPlaneContext(...), or x.Add("TenantId", ...)
                 var invocations = enclosingMethod.DescendantNodes().OfType<InvocationExpressionSyntax>();
                 foreach (var inv in invocations)
                 {
@@ -320,7 +578,7 @@ public sealed class DapperWithoutTenantAnalyzer : DiagnosticAnalyzer
                         id.Identifier.ValueText == varName)
                     {
                         var memberName = ma.Name.Identifier.ValueText;
-                        if (string.Equals(memberName, "WithTenant", StringComparison.OrdinalIgnoreCase))
+                        if (IsTenantHelperMethodName(memberName))
                         {
                             return true;
                         }
@@ -328,8 +586,7 @@ public sealed class DapperWithoutTenantAnalyzer : DiagnosticAnalyzer
                         if (string.Equals(memberName, "Add", StringComparison.OrdinalIgnoreCase))
                         {
                             var argsText = inv.ArgumentList.ToString();
-                            if (ContainsIgnoreCase(argsText, $"\"{_tenantIdIdentifier}\"") ||
-                                ContainsIgnoreCase(argsText, "\"tenant_id\""))
+                            if (tenantNames.Any(t => ContainsIgnoreCase(argsText, $"\"{t}\"")))
                             {
                                 return true;
                             }
@@ -338,14 +595,14 @@ public sealed class DapperWithoutTenantAnalyzer : DiagnosticAnalyzer
 
                     // Stryker disable once logical, linq : Helper invocation argument matching
                     if (inv.Expression is IdentifierNameSyntax fnId &&
-                        string.Equals(fnId.Identifier.ValueText, "WithTenant", StringComparison.OrdinalIgnoreCase) &&
+                        IsTenantHelperMethodName(fnId.Identifier.ValueText) &&
                         inv.ArgumentList.Arguments.Any(a => a.Expression is IdentifierNameSyntax argId && argId.Identifier.ValueText == varName))
                     {
                         return true;
                     }
                     // Stryker disable once logical, linq : Helper invocation argument matching
                     else if (inv.Expression is MemberAccessExpressionSyntax staticMa &&
-                             string.Equals(staticMa.Name.Identifier.ValueText, "WithTenant", StringComparison.OrdinalIgnoreCase) &&
+                             IsTenantHelperMethodName(staticMa.Name.Identifier.ValueText) &&
                              inv.ArgumentList.Arguments.Any(a => a.Expression is IdentifierNameSyntax argId && argId.Identifier.ValueText == varName))
                     {
                         return true;
@@ -357,14 +614,44 @@ public sealed class DapperWithoutTenantAnalyzer : DiagnosticAnalyzer
         }
 
         // Check expression text
+        if (paramExpr is LiteralExpressionSyntax)
+        {
+            return false;
+        }
+
         var exprText = paramExpr.ToString();
-        return ContainsIgnoreCase(exprText, "WithTenant") ||
-               ContainsIgnoreCase(exprText, "CreateTenantParameters") ||
-               ContainsIgnoreCase(exprText, _tenantIdIdentifier);
+        return ContainsTenantHelperCall(exprText) ||
+               tenantNames.Any(t => ContainsIgnoreCase(exprText, t));
+    }
+
+    private static bool IsTenantHelperMethodName(string methodName)
+    {
+        foreach (var helper in _tenantHelperMethods)
+        {
+            if (string.Equals(methodName, helper, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool ContainsTenantHelperCall(string text)
+    {
+        foreach (var helper in _tenantHelperMethods)
+        {
+            if (ContainsIgnoreCase(text, helper))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool ContainsIgnoreCase(string source, string value)
     {
-        return source.ToUpperInvariant().Contains(value.ToUpperInvariant());
+        return source.IndexOf(value, StringComparison.OrdinalIgnoreCase) >= 0;
     }
 }
