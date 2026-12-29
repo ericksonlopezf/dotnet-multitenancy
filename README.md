@@ -859,7 +859,7 @@ The solution includes an automated architectural test suite (`EricksonLopez.Mult
 | **Line Coverage** | **100.00%** | **100.00%** (16/16 packages) | Required on all PRs |
 | **Branch Coverage** | **100.00%** | **100.00%** (16/16 packages) | Required on all PRs |
 | **Method Coverage** | **100.00%** | **100.00%** (16/16 packages) | Required on all PRs |
-| **Stryker Mutation Score** | **≥ 95.00%** | **100.00%** (High Threshold) | Verified in `publish.yml` |
+| **Stryker Mutation Score** | **≥ 95.00%** | **96.47%** (`16/16 ≥ 95.19%`; `high: 100`) | Verified in `publish.yml` |
 | **Native AOT Smoke Test** | **100% Pass** | **100% Pass** (`AotSmokeTest`) | Required in CI |
 
 ---
@@ -950,12 +950,14 @@ Overhead of setting up Row Level Security and Dapper parameters:
 
 ### HTTP Status Code & Security Error Mapping
 
-| Scenario | HTTP Status Code | RFC 9457 Problem Details Type | Action |
+| Scenario | HTTP Status Code | Problem Details `type` & `code` (`RFC 7807` / `RFC 9457`) | Action |
 |---|:---:|---|---|
-| Strategy Conflict Detected (ADR-008) | `409 Conflict` | `https://httpstatuses.com/409#tenant-conflict` | Abort request immediately (throws `TenantResolutionConflictException` or writes Problem Details) |
-| Missing Required Tenant | `401 Unauthorized` | `https://httpstatuses.com/401#missing-tenant` | Challenge authentication |
-| Tenant Inactive / Disabled | `403 Forbidden` | `https://httpstatuses.com/403#tenant-inactive` | Reject client access |
-| Tenant Not Found in Store | `404 Not Found` | `https://httpstatuses.com/404#tenant-not-found` | Terminate routing |
+| Strategy Conflict Detected (ADR-008) | `409 Conflict` | `https://tools.ietf.org/html/rfc7807` (`code: "Tenant.ResolutionConflict"`) | Abort request immediately (throws `TenantResolutionConflictException` or writes Problem Details when `WriteProblemDetailsOnConflict = true`) |
+| Missing Required Tenant | `401 Unauthorized` | `https://tools.ietf.org/html/rfc7807` (`code: "Tenant.Unresolved"`) | Reject unauthenticated/unresolved request when `RequireTenant = true` or `.RequireTenant()` |
+| Tenant Inactive / Disabled | `403 Forbidden` | `https://tools.ietf.org/html/rfc7807` (`code: "Tenant.Inactive"`) | Reject access when `IsActive == false` and `RejectInactiveTenants = true` |
+| Principal Claim Spoofing / Conflict / Untrusted Header | `403 Forbidden` | `https://tools.ietf.org/html/rfc7807` (`code: "Tenant.ConflictingClaims"` / `"Tenant.SpoofingDetected"` / `"Tenant.UntrustedHeader"`) | Fail closed and increment `multitenancy.security.spoofing_attempts` |
+| Tenant Not Found in Store | `404 Not Found` | `https://tools.ietf.org/html/rfc7807` (`code: "Tenant.NotFound"`) | Terminate routing when `FailOnStoreMiss = true` |
+| Tenant Store Infrastructure Failure | `503 Service Unavailable` | `https://tools.ietf.org/html/rfc7807` (`storeResult.Error.Code`) | Fail closed on `ErrorType.Failure` from `ITenantStore` |
 
 > **Target Framework & Lifecycle Policy**: Pure `.NET 10` (`net10.0` Modern LTS) runtime floor with zero legacy polyfills — 13 of 15 runtime packages enforce `<IsAotCompatible>true</IsAotCompatible>` and `<EnableTrimAnalyzer>true</EnableTrimAnalyzer>` (`Dapper` and `PostgreSql` documented as `Partial` under `EX-AOT-PARTIAL`; `SqlServer` and `Oracle` explicitly set `IsAotCompatible=false` due to upstream driver reflection), alongside `.NET Standard 2.0` (`netstandard2.0`) exclusively for Roslyn analyzers.
 
@@ -1011,7 +1013,7 @@ sequenceDiagram
         MW->>Store: GetTenantAsync(tenantId)
         Store-->>MW: ITenantInfo (IsActive check)
         alt Inactive / Not Found
-            MW-->>Client: HTTP 401 Unauthorized / 404 Not Found
+            MW-->>Client: HTTP 403 Forbidden / 404 Not Found
         else Active Tenant
             MW->>Acc: Set TenantContext (Write-Once)
             MW->>Endpoint: Next(HttpContext)

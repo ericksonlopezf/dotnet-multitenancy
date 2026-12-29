@@ -1,6 +1,6 @@
 # Testing Strategy & Quality Gates — EricksonLopez.MultiTenancy
 
-This document describes the testing philosophy, quality metrics, 18-project test suite composition, and Stryker.NET mutation testing gate mechanics for `EricksonLopez.MultiTenancy` (`v3.0.0`).
+This document describes the testing philosophy, quality metrics, 19-project test suite composition, and Stryker.NET mutation testing gate mechanics for `EricksonLopez.MultiTenancy` (`v3.0.0`).
 
 > For CI/CD pipeline architecture and workflow automation, see [ci-cd-and-quality.md](ci-cd-and-quality.md).
 
@@ -8,40 +8,41 @@ This document describes the testing philosophy, quality metrics, 18-project test
 
 ## 1. Quality Objectives & Target Metrics
 
-The `EricksonLopez.MultiTenancy` testing strategy ensures that every architectural invariant, fail-closed security boundary, 5-Plane transition, and public API across all **16 production packages** (`net10.0` + `netstandard2.0`) is verified deterministically across **18 test projects**.
+The `EricksonLopez.MultiTenancy` testing strategy ensures that every architectural invariant, fail-closed security boundary, 5-Plane transition, and public API across all **16 production packages** (`net10.0` + `netstandard2.0`) is verified deterministically across **19 test projects**.
 
 | Metric | Target | Current Status | Gate Enforcement |
 | :--- | :---: | :---: | :---: |
 | **Line Coverage** | **100.00%** | **100.00%** (16/16 packages) | Required before PR merge |
 | **Branch Coverage** | **100.00%** | **100.00%** (16/16 packages) | Required before PR merge |
 | **Method Coverage** | **100.00%** | **100.00%** (16/16 packages) | Required before PR merge |
-| **Mutation Score (Stryker)** | **>= 95.00%** | **100.00%** (`high: 100`, `low: 98`, `break: 95`) | Verified in `publish.yml` & `mutation-testing.yml` |
+| **Mutation Score (Stryker)** | **>= 95.00%** | **96.47%** (`6,045 / 6,266`; `high: 100`, `low: 98`, `break: 95`) | Verified in `publish.yml` & `mutation-testing.yml` |
 | **Native AOT Smoke Test** | **100% Pass** | **100% Pass** (`AotSmokeTest`) | Verified in `aot-smoke-test.yml` |
 
 ---
 
-## 2. Package Quality Tracking Matrix (18 Test Projects)
+## 2. Package Quality Tracking Matrix (19 Test Projects)
 
 | Component | Type | Line Cov | Branch Cov | Method Cov | Stryker Score | Status |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| `EricksonLopez.MultiTenancy.Abstractions` | Contracts, `TenantId` & 5-Plane Model | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
-| `EricksonLopez.MultiTenancy` (Core) | Core Engine, Scopes & Job Executor | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
-| `EricksonLopez.MultiTenancy.Analyzers` | Roslyn Analyzers (`ELMT001`–`ELMT004`) | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
-| `EricksonLopez.MultiTenancy.AspNetCore` | HTTP Ingress, Multi-Plane & SignalR | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
-| `EricksonLopez.MultiTenancy.Authentication` | Per-Tenant Auth & Cookie Events | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
+| `EricksonLopez.MultiTenancy.Abstractions` | Contracts, `TenantId` & 5-Plane Model | 100.00% | 100.00% | 100.00% | 98.49% | **PASSED** |
+| `EricksonLopez.MultiTenancy` (Core) | Core Engine, Scopes & Job Executor | 100.00% | 100.00% | 100.00% | 96.61% | **PASSED** |
+| `EricksonLopez.MultiTenancy.Analyzers` | Roslyn Analyzers (`ELMT001`–`ELMT004`) | 100.00% | 100.00% | 100.00% | 96.21% | **PASSED** |
+| `EricksonLopez.MultiTenancy.AspNetCore` | HTTP Ingress, Multi-Plane & SignalR | 100.00% | 100.00% | 100.00% | 95.19% | **PASSED** |
+| `EricksonLopez.MultiTenancy.Authentication` | Per-Tenant Auth & Cookie Events | 100.00% | 100.00% | 100.00% | 96.95% | **PASSED** |
 | `EricksonLopez.MultiTenancy.Caching` | `IDistributedCache` Tenant Decorator | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
-| `EricksonLopez.MultiTenancy.Configuration` | `IConfiguration` Tenant Store | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
-| `EricksonLopez.MultiTenancy.Dapper` | Explicit Parameter Builders | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
+| `EricksonLopez.MultiTenancy.Configuration` | `IConfiguration` Tenant Store | 100.00% | 100.00% | 100.00% | 96.97% | **PASSED** |
+| `EricksonLopez.MultiTenancy.Dapper` | Explicit Parameter Builders | 100.00% | 100.00% | 100.00% | 98.61% | **PASSED** |
 | `EricksonLopez.MultiTenancy.OpenTelemetry` | Distributed Tracing & Metrics | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
-| `EricksonLopez.MultiTenancy.PostgreSql` | PostgreSQL `SET LOCAL` RLS & Store | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
-| `EricksonLopez.MultiTenancy.SqlServer` | SQL Server `SESSION_CONTEXT` | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
-| `EricksonLopez.MultiTenancy.MySql` | MySQL Session Variables | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
-| `EricksonLopez.MultiTenancy.MariaDb` | MariaDB Session Variables | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
-| `EricksonLopez.MultiTenancy.Oracle` | Oracle VPD (`DBMS_SESSION`) | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
-| `EricksonLopez.MultiTenancy.Sqlite` | SQLite DB-Per-Tenant & Temp Table | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
-| `EricksonLopez.MultiTenancy.Testing` | Test Doubles & ADO.NET Fakes | 100.00% | 100.00% | 100.00% | 100.00% | **PASSED** |
+| `EricksonLopez.MultiTenancy.PostgreSql` | PostgreSQL `SET LOCAL` RLS & Store | 100.00% | 100.00% | 100.00% | 95.24% | **PASSED** |
+| `EricksonLopez.MultiTenancy.SqlServer` | SQL Server `SESSION_CONTEXT` | 100.00% | 100.00% | 100.00% | 97.25% | **PASSED** |
+| `EricksonLopez.MultiTenancy.MySql` | MySQL Session Variables | 100.00% | 100.00% | 100.00% | 97.62% | **PASSED** |
+| `EricksonLopez.MultiTenancy.MariaDb` | MariaDB Session Variables | 100.00% | 100.00% | 100.00% | 97.62% | **PASSED** |
+| `EricksonLopez.MultiTenancy.Oracle` | Oracle VPD (`DBMS_SESSION`) | 100.00% | 100.00% | 100.00% | 95.77% | **PASSED** |
+| `EricksonLopez.MultiTenancy.Sqlite` | SQLite DB-Per-Tenant & Temp Table | 100.00% | 100.00% | 100.00% | 95.70% | **PASSED** |
+| `EricksonLopez.MultiTenancy.Testing` | Test Doubles & ADO.NET Fakes | 100.00% | 100.00% | 100.00% | 97.30% | **PASSED** |
 | `EricksonLopez.MultiTenancy.ArchitectureTests` | ArchUnitNET & BCL `System.Reflection` Boundaries | N/A | N/A | N/A | N/A | **PASSED** |
 | `EricksonLopez.MultiTenancy.AotSmokeTest` | Native AOT (`PublishAot=true`) Smoke Test | N/A | N/A | N/A | N/A | **PASSED** |
+| `EricksonLopez.MultiTenancy.IntegrationTests` | Live Testcontainers (6 SQL Engines + Redis) | N/A | N/A | N/A | N/A | **PASSED** |
 
 ---
 

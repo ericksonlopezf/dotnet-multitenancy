@@ -99,7 +99,7 @@ sequenceDiagram
         Store-->>MW: Result<ITenantInfo>
         
         alt Tenant not found or inactive
-            MW-->>Client: HTTP 404 Not Found / HTTP 401 Unauthorized
+            MW-->>Client: HTTP 404 Not Found / HTTP 403 Forbidden
         else Tenant active
             MW->>Acc: Set TenantContext (Write-once)
             MW->>Filter: Invoke next middleware

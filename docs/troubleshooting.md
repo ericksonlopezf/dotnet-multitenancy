@@ -21,9 +21,9 @@ This guide provides diagnostics and solutions for common configuration errors, r
 ---
 
 ### C. `TenantNotFoundException` or `TenantInactiveException`
-- **Symptom:** HTTP 401 Unauthorized or HTTP 404 Not Found returned on endpoints marked with `.RequireTenant()`.
-- **Root Cause:** The resolved tenant identifier does not exist in the configured `ITenantStore` or has `IsActive = false`.
-- **Fix:** Verify tenant records in your store (`ITenantStore`) and verify that `tenant.IsActive` is set to `true`.
+- **Symptom:** `HTTP 401 Unauthorized` (unresolved on `RequireTenant = true` or `.RequireTenant()`), `HTTP 403 Forbidden` (`Tenant.Inactive` when `IsActive == false`), or `HTTP 404 Not Found` (`Tenant.NotFound` when `FailOnStoreMiss = true`) returned on protected endpoints.
+- **Root Cause:** No tenant identifier was resolved, the resolved tenant identifier does not exist in `ITenantStore`, or `tenant.IsActive` is `false`.
+- **Fix:** Verify tenant resolution strategies, confirm the tenant record exists in `ITenantStore`, and ensure `tenant.IsActive` is set to `true`.
 
 ---
 

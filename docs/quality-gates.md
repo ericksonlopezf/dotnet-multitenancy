@@ -15,7 +15,7 @@ The `EricksonLopez.MultiTenancy` ecosystem operates under a non-negotiable **Zer
 ├── 1. Code Compilation (TreatWarningsAsErrors=true, WarningLevel=5, net10.0 + netstandard2.0 Analyzers)
 ├── 2. Code Formatting (dotnet format --verify-no-changes)
 ├── 3. Repository Governance (Kebab-case docs, link integrity, MIT headers, 16-package parity)
-├── 4. Code Coverage (Coverlet OpenCover & Cobertura across 18 test projects)
+├── 4. Code Coverage (Coverlet OpenCover & Cobertura across 19 test projects)
 ├── 5. SonarCloud Static Analysis (Zero Bugs, Zero Vulnerabilities, Zero Hotspots)
 ├── 6. Native AOT Smoke Test (PublishAot=true native binary execution)
 ├── 7. Stryker.NET Mutation Gate (16/16 packages, break: 95%, high: 100%)
@@ -58,7 +58,7 @@ The `EricksonLopez.MultiTenancy` ecosystem operates under a non-negotiable **Zer
 
 ## 5. Gate 4: Test Coverage & SonarCloud
 
-- **Tools**: Coverlet + SonarScanner + Codecov across all **18 test projects**
+- **Tools**: Coverlet + SonarScanner + Codecov across all **19 test projects**
 - **Target**: `>= 95%` (target `100%`) Line and Branch Coverage.
 - **SonarCloud Invariants**:
   - Quality Gate Status: **PASSED**

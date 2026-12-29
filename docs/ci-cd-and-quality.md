@@ -12,7 +12,7 @@ flowchart TD
         TriggerCI["Push / PR to main, develop"] --> Governance["verify-compliance / verify-links / verify-doc-naming"]
         Governance --> Restore["dotnet restore (.slnx)"]
         Restore --> Build["dotnet build --configuration Release"]
-        Build --> Test["dotnet test (18 Test Projects + Coverage)"]
+        Build --> Test["dotnet test (19 Test Projects + Coverage)"]
         Test --> Sonar["SonarCloud Static Analysis"]
         Test --> Codecov["Codecov Coverage Upload"]
         Build --> AotGate["Native AOT Smoke Test (aot-smoke-test.yml)"]
@@ -47,10 +47,10 @@ flowchart TD
 - **Primary Steps:**
   1. Executes repository governance checks (`scripts/verify-compliance.ps1`, `scripts/verify-doc-naming.ps1`, `scripts/verify-links.ps1`, `scripts/verify-headers.ps1`).
   2. Sets up the .NET 10.0 SDK environment (`net10.0` target framework; `netstandard2.0` for `Analyzers`).
-  3. Restores the assembly Strong Name Key from secret `SNK_KEY` (`EricksonLopez.snk`).
+  3. Verifies Strong Name Key presence (`EricksonLopez.snk` committed per Standard 2A with `<PublicSign>false</PublicSign>`).
   4. Sets up Java 17 and executes SonarCloud analysis (`ericksonlopezf_dotnet-multitenancy`).
-  5. Builds the 36-project solution in `Release` configuration with `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`.
-  6. Executes unit, adversarial, integration, and architecture test suites across 18 test projects with XPlat Code Coverage (`opencover`, `cobertura`).
+  5. Builds the 37-project solution in `Release` configuration with `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`.
+  6. Executes unit, adversarial, integration, and architecture test suites across 19 test projects with XPlat Code Coverage (`opencover`, `cobertura`).
   7. Uploads test `.trx` artifacts and publishes coverage reports to Codecov.
 
 #### Reusable Workflow Contract (`dotnet-build-test.yml`)
@@ -65,7 +65,6 @@ flowchart TD
 
 | Secret | Required | Description |
 | :--- | :---: | :--- |
-| `SNK_KEY` | No | Base64-encoded Strong Name Key (`EricksonLopez.snk`) for CLR assembly identity compatibility |
 | `CODECOV_TOKEN` | No | Codecov upload token |
 | `SONAR_TOKEN` | No | SonarCloud analysis token |
 
@@ -102,7 +101,6 @@ flowchart TD
 
 | Secret Name | Description | Used In Workflow |
 | :--- | :--- | :--- |
-| `SNK_KEY` | Base64-encoded Strong Name Key (`EricksonLopez.snk`) for CLR `PublicKeyToken` assembly identity | `dotnet-build-test.yml`, `aot-smoke-test.yml`, `publish.yml` |
 | `CODECOV_TOKEN` | Token for uploading coverage reports to Codecov | `dotnet-build-test.yml`, `publish.yml` |
 | `SONAR_TOKEN` | Token for SonarCloud code analysis | `dotnet-build-test.yml` |
 | `GITHUB_TOKEN` | Scoped GitHub Actions token for status checks and releases | All workflows |
@@ -113,7 +111,7 @@ flowchart TD
 ## 4. Quality Gates Summary
 
 1. **Compiler Warnings:** Zero warnings allowed (`<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`, `AnalysisLevel=10.0-recommended`).
-2. **Code Coverage:** Verified across 18 test projects via Coverlet and Codecov.
+2. **Code Coverage:** Verified across 19 test projects via Coverlet and Codecov.
 3. **Mutation Testing:** Per-package and consolidated Stryker.NET mutation thresholds (`100` high / `98` low / `95` break) across all 16 `src/` packages.
 4. **Architecture Tests:** Enforced by ArchUnitNET and BCL `System.Reflection` (`EricksonLopez.MultiTenancy.ArchitectureTests`) to prevent cross-layer dependency contamination.
 5. **Roslyn Analyzers:** `ELMT001`, `ELMT002`, `ELMT003`, and `ELMT004` ship with code fixes to prevent multi-tenant defects at compile time.
