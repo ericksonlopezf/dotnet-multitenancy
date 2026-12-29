@@ -3,7 +3,7 @@
 | Property | Value |
 |---|---|
 | **Rule ID** | `ELMT003` |
-| **Category** | `MultiTenancy.Security` |
+| **Category** | `Security` |
 | **Severity** | `Warning` |
 | **Enabled by Default** | `true` |
 | **CodeFix Available** | `true` (Add tenant parameter / `CreateTenantParameters()` / `.WithTenant(...)`) |

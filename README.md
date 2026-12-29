@@ -694,7 +694,13 @@ builder.Services.AddHealthChecks();
 Mitigate database lookups during resolution by wrapping underlying stores with memory caching.
 
 ```csharp
-// 1. Register base database store
+using System;
+using EricksonLopez.MultiTenancy;
+using EricksonLopez.MultiTenancy.PostgreSql;
+using EricksonLopez.MultiTenancy.Stores;
+
+// 1. Register base database store and IMemoryCache dependency
+builder.Services.AddMemoryCache();
 builder.Services.AddPostgreSqlTenantStore<TenantInfo>(connectionString);
 
 // 2. Wrap with thread-safe IMemoryCache decorator
@@ -784,6 +790,10 @@ public class PlatformAdminReportingService
 `HttpRemoteTenantStore<TTenant>` fetches tenant metadata from a remote HTTP catalog service in microservice architectures:
 
 ```csharp
+using System;
+using EricksonLopez.MultiTenancy;
+using EricksonLopez.MultiTenancy.Stores;
+
 builder.Services.AddHttpRemoteTenantStore<TenantInfo>(options =>
 {
     options.BaseAddress = new Uri("https://tenant-catalog.internal/");
@@ -791,7 +801,8 @@ builder.Services.AddHttpRemoteTenantStore<TenantInfo>(options =>
     options.EndpointTemplate = "/api/tenants/{0}"; // optional, this is the default
 });
 
-// Typically combined with CachedTenantStore to avoid per-request HTTP calls:
+// Typically combined with CachedTenantStore (requires IMemoryCache) to avoid per-request HTTP calls:
+builder.Services.AddMemoryCache();
 builder.Services.AddCachedTenantStore<TenantInfo>(options =>
 {
     options.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5);

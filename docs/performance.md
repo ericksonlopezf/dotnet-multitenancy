@@ -41,6 +41,12 @@ Across the **16 packages** in `EricksonLopez.MultiTenancy`:
 Eliminate repeated database or HTTP catalog lookups during request resolution by decorating your store with `CachedTenantStore<TTenant>` (backed by `IMemoryCache` with 64-stripe `SemaphoreSlim` stampede coalescing and optional negative lookup caching):
 
 ```csharp
+using System;
+using EricksonLopez.MultiTenancy;
+using EricksonLopez.MultiTenancy.PostgreSql;
+using EricksonLopez.MultiTenancy.Stores;
+
+builder.Services.AddMemoryCache();
 builder.Services.AddPostgreSqlTenantStore<TenantInfo>(connectionString);
 builder.Services.AddCachedTenantStore<TenantInfo>(options =>
 {

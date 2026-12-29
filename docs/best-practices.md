@@ -9,7 +9,7 @@ This guide outlines the architectural invariants, security rules, and Roslyn sta
 The `EricksonLopez.MultiTenancy.Analyzers` package (`netstandard2.0`) evaluates consumer C# code during compilation. All four diagnostics ship with a default severity of **`Warning`** (escalating to build-breaking errors automatically in projects with `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>` or `.editorconfig` `dotnet_diagnostic.ELMT00X.severity = error`).
 
 ### [`ELMT001`](rules/elmt001.md): Static Tenant State Analyzer
-- **Default Severity:** Warning (`Category: MultiTenancy.Safety`, CodeFix available)
+- **Default Severity:** Warning (`Category: Safety`, CodeFix available)
 - **Rule:** Scoped tenant state (`ITenantContext`, `ITenantContextAccessor`, `ITenantInfo`, `IMultiPlaneContext`, `ICompanyContext`, `IBranchContext`, `IOrganizationContext`) must never be stored in `static` fields or `static` properties.
 - **Why:** Storing request-scoped tenant state in static memory causes cross-request ambient data leakage across concurrent threads.
 
@@ -35,7 +35,7 @@ public class InvoiceService
 ---
 
 ### [`ELMT002`](rules/elmt002.md): Captive Tenant Context in Singleton / Background Service Analyzer
-- **Default Severity:** Warning (`Category: MultiTenancy.Safety`)
+- **Default Severity:** Warning (`Category: Safety`)
 - **Rule:** Scoped tenant context types (`ITenantContext`, `ITenantContextAccessor`, `IMultiPlaneContext`, `IOrganizationContext`) must never be captured by `Singleton` services (`AddSingleton`, `TryAddSingleton`, `*Singleton`, `*Cache`, `*MemoryStore`) or long-lived hosted workers (`IHostedService`, `BackgroundService`, `*Worker`), including C# 12 primary constructors.
 - **Why:** Capturing a scoped tenant dependency inside a singleton freezes a single scope's context across the lifetime of the application process (or fails `ValidateScopes = true`).
 
@@ -56,7 +56,7 @@ public sealed class GlobalReportWorker(ITenantScopeFactory scopeFactory) : Backg
 ---
 
 ### [`ELMT003`](rules/elmt003.md): Dapper Query Without Tenant Parameter Analyzer
-- **Default Severity:** Warning (`Category: MultiTenancy.Security`, CodeFix available)
+- **Default Severity:** Warning (`Category: Security`, CodeFix available)
 - **Rule:** Executing Dapper queries (`QueryAsync`, `QuerySingleOrDefaultAsync`, `ExecuteAsync`, etc.) inside a tenant-aware class without explicit tenant parameters (`CreateTenantParameters()`, `WithTenant(...)`, `WithOrganization(...)`, `CreateMultiPlaneParameters()`, or configured `@TenantId` parameter names) triggers `ELMT003`.
 - **Why:** Enforces Layer 1 Defense-in-Depth so developer oversight never omits application-tier SQL filtering.
 
@@ -78,7 +78,7 @@ await connection.QueryAsync<Invoice>(
 
 ### [`ELMT004`](rules/elmt004.md): Database Superuser Connection String Analyzer
 - **Default Severity:** Warning (`Category: MultiTenancy.Security`)
-- **Rule:** Connection strings (literals, constants, concatenations, and interpolated strings) must never authenticate using database superuser roles (`postgres`, `sa`, `root`, `rds_superuser`, `azure_pg_admin`, `admin`, `administrator`, `sys`, `system`).
+- **Rule:** Connection strings (literals, constants, concatenations, and interpolated strings) must never authenticate using database superuser roles (`postgres`, `sa`, `root`, `sys`, `system`).
 - **Why:** Database superusers and roles with `BYPASSRLS` / `EXEMPT ACCESS POLICY` silently bypass PostgreSQL Row-Level Security and Oracle VPD policies, neutralizing Layer 4 isolation.
 
 ```csharp

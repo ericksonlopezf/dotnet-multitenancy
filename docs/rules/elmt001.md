@@ -3,7 +3,7 @@
 | Property | Value |
 |---|---|
 | **Rule ID** | `ELMT001` |
-| **Category** | `MultiTenancy.Safety` |
+| **Category** | `Safety` |
 | **Severity** | `Warning` |
 | **Enabled by Default** | `true` |
 | **CodeFix Available** | `true` (`Remove 'static' modifier`) |
